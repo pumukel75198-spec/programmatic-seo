@@ -60,7 +60,11 @@
       "ibm-watson-discovery-api",
       "ibm-watson-assistant-api",
       "ibm-watson-language-translator-api",
-      "yelp-fusion-api"
+      "yelp-fusion-api",
+      "aws-ses-api",
+      "aws-rekognition-api",
+      "ibm-cloud-object-storage-api",
+      "paypal-payments-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -114,26 +118,30 @@
       "telegram-bot-aiven-kafka-automation-pipeline",
       "ably-realtime-github-copilot-automation-pipeline",
       "ably-realtime-hubspot-crm-automation-pipeline",
-      "shopify-admin-twilio-conversations-automation-pipeline"
+      "shopify-admin-twilio-conversations-automation-pipeline",
+      "twilio-messaging-replicate-model-automation-pipeline",
+      "replicate-model-pinecone-vector-automation-pipeline",
+      "stripe-payments-replicate-model-automation-pipeline",
+      "pdf-generator-to-twelve-data-with-deepai-image-generator-orchestration"
     ]
   },
-  "lastSentAt": "2026-11-25 17:12:47",
+  "lastSentAt": "2026-11-28 15:32:46",
   "pendingCampaign": {
-    "id": "205394877768271114",
-    "createdAt": "2026-11-28T15:30:21.356Z",
+    "id": "205595352584160919",
+    "createdAt": "2026-11-30T20:36:49.259Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "aws-ses-api",
-        "aws-rekognition-api",
-        "ibm-cloud-object-storage-api",
-        "paypal-payments-api"
+        "aws-lambda-api",
+        "ibm-watson-text-to-speech-api",
+        "aws-s3-api",
+        "twitch-api"
       ],
       "workflows": [
-        "twilio-messaging-replicate-model-automation-pipeline",
-        "replicate-model-pinecone-vector-automation-pipeline",
-        "stripe-payments-replicate-model-automation-pipeline",
-        "pdf-generator-to-twelve-data-with-deepai-image-generator-orchestration"
+        "sentry-performance-airtable-automation-pipeline",
+        "slack-twitch-automation-pipeline",
+        "clerk-user-onboarding",
+        "auth0-sso-provisioning"
       ]
     }
   }
