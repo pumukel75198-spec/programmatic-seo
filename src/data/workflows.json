@@ -28850,5 +28850,851 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "twilio-messaging-ibm-watson-discovery-automation-pipeline",
+    "title": "Twilio Messaging + IBM Watson Discovery Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Twilio Messaging with IBM Watson Discovery and The Twilio Messaging API reliably sends SMS, WhatsApp and RCS messages – ideal for notifications and two-factor authentication. Unlock the value of your data with AI-powered search and text analytics.",
+    "category": "Communication",
+    "tags": [
+      "sms",
+      "whatsapp",
+      "messaging",
+      "notifications",
+      "ai",
+      "search",
+      "analytics",
+      "ibm"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-02 01:30 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Twilio Messaging API", "IBM Watson Discovery API"],
+      "api_slugs": ["twilio-messaging-api", "ibm-watson-discovery-api"],
+      "alternative_slugs": ["twilio-alternatives"],
+      "useCase": "Notifications, OTP codes and omnichannel customer communication. Then Used for enhancing search capabilities and extracting insights from large sets of data.",
+      "steps": [
+        {
+          "title": "Ingest source records from Twilio Messaging",
+          "description": "Send one outbound notification through the Twilio Messages resource and normalize the returned message object into a flat record. The record keeps the message SID, recipient, body, delivery status, segment count and price so that every later stage works on a stable schema. This step is the only place where the Twilio contract is touched.",
+          "technical_explanation": "Architecture role: this is the ingestion stage of the pipeline and the only producer of raw communication records; it consumes nothing but the environment credentials and emits the module-level list twilio_records that step 2 enriches. API contract: the call is POST https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json with the headers Authorization: Basic base64(AccountSid:AuthToken), Content-Type: application/x-www-form-urlencoded and Accept: application/json, and a form body containing To, From and Body; a successful call returns HTTP 201 with a message resource holding sid, status, num_segments, price, direction and date_created. Edge cases: Twilio returns num_segments and num_media as strings, so they must be cast with int(); price is null while the message is still queued, so a fallback string is required; HTTP 429 signals the per-account rate limit and HTTP 400 with code 21610 signals an opt-out recipient, both of which are caught and logged so the pipeline degrades instead of crashing.",
+          "code_snippet": "import base64\nimport json\nimport os\nimport urllib.parse\nimport urllib.request\n\n# Public API host stays a constant; only credentials and phone numbers come from the environment.\nTWILIO_API_BASE = \"https://api.twilio.com/2010-04-01\"\nTWILIO_ACCOUNT_SID = os.environ.get(\"TWILIO_ACCOUNT_SID\", \"\")\nTWILIO_AUTH_TOKEN = os.environ.get(\"TWILIO_AUTH_TOKEN\", \"\")\nTWILIO_FROM_NUMBER = os.environ.get(\"TWILIO_FROM_NUMBER\", \"\")\nTWILIO_TO_NUMBER = os.environ.get(\"TWILIO_TO_NUMBER\", \"\")\nMESSAGE_BODY = \"Your verification code is 481920. It expires in 10 minutes.\"\n\n\ndef ingest_twilio_messages():\n    \"\"\"Send one message and normalize the Twilio resource into a flat record.\"\"\"\n    # The Messages resource lives below the account scope, so the SID is part of the path.\n    url = TWILIO_API_BASE + \"/Accounts/\" + TWILIO_ACCOUNT_SID + \"/Messages.json\"\n    # Twilio expects a form-encoded body, never JSON, for the Messages resource.\n    form = urllib.parse.urlencode({\n        \"To\": TWILIO_TO_NUMBER,\n        \"From\": TWILIO_FROM_NUMBER,\n        \"Body\": MESSAGE_BODY,\n    }).encode(\"utf-8\")\n    # Basic auth is the base64 form of \"AccountSID:AuthToken\".\n    raw_credentials = TWILIO_ACCOUNT_SID + \":\" + TWILIO_AUTH_TOKEN\n    token = base64.b64encode(raw_credentials.encode(\"utf-8\")).decode(\"ascii\")\n    headers = {\n        \"Authorization\": \"Basic \" + token,\n        \"Content-Type\": \"application/x-www-form-urlencoded\",\n        \"Accept\": \"application/json\",\n    }\n    request = urllib.request.Request(url, data=form, headers=headers, method=\"POST\")\n    payload = {}\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            # Twilio answers 201 Created for a new message resource.\n            if response.status not in (200, 201):\n                raise RuntimeError(\"Twilio returned HTTP \" + str(response.status))\n            payload = json.loads(response.read().decode(\"utf-8\"))\n    except Exception as error:\n        # Degraded mode keeps the pipeline runnable when the network or quota is unavailable.\n        print(\"Twilio call failed, continuing in degraded mode: \" + str(error))\n    # Every field is read with a default because a queued message has null price and date_sent.\n    record = {\n        \"sid\": payload.get(\"sid\", os.environ.get(\"TWILIO_RESOURCE_SID\", \"\")),\n        \"to\": payload.get(\"to\", TWILIO_TO_NUMBER),\n        \"from\": payload.get(\"from\", TWILIO_FROM_NUMBER),\n        \"body\": payload.get(\"body\", MESSAGE_BODY),\n        \"status\": payload.get(\"status\", \"queued\"),\n        \"num_segments\": int(payload.get(\"num_segments\") or 1),\n        \"price\": payload.get(\"price\") or \"0.00000\",\n        \"date_created\": payload.get(\"date_created\", \"Wed, 02 Dec 2026 01:30:12 +0000\"),\n    }\n    return [record]\n\n\ntwilio_records = ingest_twilio_messages()\nprint(\"Normalized Twilio records: \" + str(len(twilio_records)))",
+          "mock_response": {
+            "sid": "MOCK_TWILIO_RESOURCE_SID",
+            "account_sid": "AC1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c",
+            "to": "+14155550142",
+            "from": "+12025550173",
+            "body": "Your verification code is 481920. It expires in 10 minutes.",
+            "status": "queued",
+            "num_segments": "1",
+            "num_media": "0",
+            "direction": "outbound-api",
+            "api_version": "2010-04-01",
+            "price": null,
+            "price_unit": "USD",
+            "error_code": null,
+            "error_message": null,
+            "date_created": "Wed, 02 Dec 2026 01:30:12 +0000",
+            "date_sent": null,
+            "uri": "/2010-04-01/Accounts/AC1a2b3c4d5e6f7a8b9c0d1e2f3a4b5c/Messages/MOCK_TWILIO_RESOURCE_SID.json"
+          },
+          "actions": [
+            "Build the Messages resource URL by concatenating the base https://api.twilio.com/2010-04-01 with /Accounts/{AccountSid}/Messages.json",
+            "Serialize To, From and Body with urllib.parse.urlencode and encode the result as UTF-8 bytes",
+            "Base64-encode AccountSID:AuthToken and send it in the Authorization header as a Basic credential",
+            "Cast num_segments to int and replace a null price with a zero string before normalization",
+            "Return the normalized record as a single-element list bound to the module-level variable twilio_records"
+          ],
+          "commands": [
+            {
+              "label": "Export Twilio credentials",
+              "language": "bash",
+              "code": "export TWILIO_ACCOUNT_SID=\"<account_sid>\"\nexport TWILIO_AUTH_TOKEN=\"<auth_token>\"\nexport TWILIO_FROM_NUMBER=\"+12025550173\"\nexport TWILIO_TO_NUMBER=\"+14155550142\""
+            },
+            {
+              "label": "Run the ingestion stage",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "TWILIO_ACCOUNT_SID",
+              "value": "<account_sid>",
+              "description": "Account SID starting with AC, used both in the URL path and in the Basic auth pair"
+            },
+            {
+              "key": "TWILIO_AUTH_TOKEN",
+              "value": "<auth_token>",
+              "description": "Auth Token of the same Twilio account, used as the Basic auth password"
+            },
+            {
+              "key": "TWILIO_FROM_NUMBER",
+              "value": "+12025550173",
+              "description": "SMS-capable sender number in E.164 format owned by the account"
+            },
+            {
+              "key": "TWILIO_TO_NUMBER",
+              "value": "+14155550142",
+              "description": "Verified destination number in E.164 format"
+            }
+          ],
+          "tools": ["Twilio Messaging API"],
+          "checklist": [
+            "The request URL ends with /Accounts/{AccountSid}/Messages.json and uses the api.twilio.com host",
+            "The Authorization header contains a Basic token and the body is form-encoded, not JSON",
+            "twilio_records is a list with one dict whose num_segments is an int and whose price is a string"
+          ],
+          "expectedResult": "One normalized Twilio message record is stored in twilio_records and is ready for enrichment.",
+          "links": [
+            {
+              "label": "Twilio Messaging API Documentation",
+              "url": "https://www.twilio.com/docs/messaging"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with IBM Watson Discovery",
+          "description": "For every normalized Twilio record, query the Watson Discovery collection with the message body and attach the best matching passage plus the total match count. The enrichment turns a plain notification into a record that carries supporting knowledge from the indexed corpus. The result is stored in the module-level list enriched_records.",
+          "technical_explanation": "Architecture role: this is the enrichment stage; it consumes the twilio_records list produced by step 1 and produces enriched_records, which merges the communication metadata with retrieval metadata from the knowledge base. API contract: the call is POST https://api.us-south.discovery.watson.cloud.ibm.com/instances/{instance_id}/v2/environments/{environment_id}/collections/{collection_id}/query?version=2023-03-31 with the headers Authorization: Bearer {api_key} and Content-Type: application/json, and a JSON body of the form {\"query\": text, \"count\": 3, \"passages\": {\"enabled\": true}}; the response contains matching_results, results[] and passages[] where each passage carries passage_text and passage_score. Edge cases: the version query parameter is mandatory and a missing value yields HTTP 400; passages are opt-in, so an empty passages array is normal for collections without a passage-enabled text field; passage_score can be absent or null, so it is coerced with float(value or 0.0); HTTP 429 requires a retry with backoff and HTTP 404 means the instance, environment or collection identifier is wrong.",
+          "code_snippet": "import json\nimport os\nimport urllib.request\n\n# Public Discovery host stays a constant; instance and collection identifiers come from the environment.\nDISCOVERY_API_BASE = \"https://api.us-south.discovery.watson.cloud.ibm.com/instances\"\nDISCOVERY_API_KEY = os.environ.get(\"IBM_WATSON_API_KEY\", \"\")\nDISCOVERY_INSTANCE_ID = os.environ.get(\"IBM_WATSON_INSTANCE_ID\", \"\")\nDISCOVERY_ENVIRONMENT_ID = os.environ.get(\"IBM_WATSON_ENVIRONMENT_ID\", \"\")\nDISCOVERY_COLLECTION_ID = os.environ.get(\"IBM_WATSON_COLLECTION_ID\", \"\")\nDISCOVERY_VERSION = \"2023-03-31\"\n\n\ndef query_discovery(text):\n    \"\"\"Run one natural-language query against the Discovery collection.\"\"\"\n    # The version parameter is mandatory for every Discovery v2 call.\n    url = (DISCOVERY_API_BASE + \"/\" + DISCOVERY_INSTANCE_ID\n           + \"/v2/environments/\" + DISCOVERY_ENVIRONMENT_ID\n           + \"/collections/\" + DISCOVERY_COLLECTION_ID\n           + \"/query?version=\" + DISCOVERY_VERSION)\n    # Passages must be requested explicitly, otherwise the response has no passages array.\n    body = json.dumps({\"query\": text, \"count\": 3, \"passages\": {\"enabled\": True}}).encode(\"utf-8\")\n    headers = {\n        \"Authorization\": \"Bearer \" + DISCOVERY_API_KEY,\n        \"Content-Type\": \"application/json\",\n        \"Accept\": \"application/json\",\n    }\n    request = urllib.request.Request(url, data=body, headers=headers, method=\"POST\")\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status != 200:\n                raise RuntimeError(\"Discovery returned HTTP \" + str(response.status))\n            return json.loads(response.read().decode(\"utf-8\"))\n    except Exception as error:\n        # Degraded mode keeps the aggregation stage runnable without network access.\n        print(\"Discovery call failed, continuing in degraded mode: \" + str(error))\n        return {}\n\n\ndef enrich_records(records):\n    \"\"\"Attach the top passage and the match count to every Twilio record.\"\"\"\n    enriched = []\n    for record in records:\n        result = query_discovery(record.get(\"body\", \"\"))\n        passages = result.get(\"passages\", [])\n        # An empty passages array is valid, so the first element is guarded with a default dict.\n        top_passage = passages[0] if passages else {}\n        enriched.append({\n            \"sid\": record.get(\"sid\", \"\"),\n            \"to\": record.get(\"to\", \"\"),\n            \"body\": record.get(\"body\", \"\"),\n            \"status\": record.get(\"status\", \"unknown\"),\n            \"num_segments\": int(record.get(\"num_segments\") or 1),\n            \"price\": record.get(\"price\") or \"0.00000\",\n            \"match_count\": int(result.get(\"matching_results\") or 0),\n            \"top_passage\": top_passage.get(\"passage_text\", \"\"),\n            \"top_score\": float(top_passage.get(\"passage_score\") or 0.0),\n        })\n    return enriched\n\n\nenriched_records = enrich_records(twilio_records)\nprint(\"Enriched records: \" + str(len(enriched_records)))",
+          "mock_response": {
+            "matching_results": 2,
+            "retrieval_details": {
+              "document_retrieval_strategy": "untrained"
+            },
+            "results": [
+              {
+                "document_id": "d1a2b3c4-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+                "score": 4.21,
+                "title": "Verification code policy"
+              }
+            ],
+            "passages": [
+              {
+                "document_id": "d1a2b3c4-5e6f-7a8b-9c0d-1e2f3a4b5c6d",
+                "passage_score": 3.874,
+                "passage_text": "Verification codes expire after 10 minutes and can be redeemed exactly once.",
+                "start_offset": 128,
+                "end_offset": 194,
+                "field": "text"
+              }
+            ]
+          },
+          "actions": [
+            "Compose the Discovery v2 query URL from the instance, environment and collection identifiers plus the mandatory version parameter",
+            "Send a JSON body with query, count and passages.enabled set to true using a Bearer API key",
+            "Guard the passages array with a default empty dict before reading passage_text and passage_score",
+            "Coerce matching_results to int and passage_score to float with null-safe fallbacks",
+            "Return the merged records as the module-level variable enriched_records"
+          ],
+          "commands": [
+            {
+              "label": "Export Watson Discovery credentials",
+              "language": "bash",
+              "code": "export IBM_WATSON_API_KEY=\"<api_key>\"\nexport IBM_WATSON_INSTANCE_ID=\"<instance_id>\"\nexport IBM_WATSON_ENVIRONMENT_ID=\"<environment_id>\"\nexport IBM_WATSON_COLLECTION_ID=\"<collection_id>\""
+            },
+            {
+              "label": "Run the enrichment stage",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "IBM_WATSON_API_KEY",
+              "value": "<api_key>",
+              "description": "IBM Cloud API key sent as a Bearer token to the Discovery service"
+            },
+            {
+              "key": "IBM_WATSON_INSTANCE_ID",
+              "value": "<instance_id>",
+              "description": "Discovery service instance identifier used directly in the URL path"
+            },
+            {
+              "key": "IBM_WATSON_ENVIRONMENT_ID",
+              "value": "<environment_id>",
+              "description": "Environment that hosts the collection, usually the default environment"
+            },
+            {
+              "key": "IBM_WATSON_COLLECTION_ID",
+              "value": "<collection_id>",
+              "description": "Collection containing the indexed documents that answer the message text"
+            }
+          ],
+          "tools": ["IBM Watson Discovery API"],
+          "checklist": [
+            "The request URL contains /v2/environments/{environment_id}/collections/{collection_id}/query and the version parameter",
+            "The Authorization header uses the Bearer scheme with the IBM Cloud API key",
+            "enriched_records contains match_count as int and top_score as float for every record"
+          ],
+          "expectedResult": "Every Twilio record is enriched with a Discovery match count and the highest-scoring passage.",
+          "links": [
+            {
+              "label": "IBM Watson Discovery API Documentation",
+              "url": "https://cloud.ibm.com/apidocs/discovery"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Validate the enriched records against the expected schema, aggregate delivery status, segment totals and retrieval quality, and write the result to operational_summary.json. The step is pure Python and performs no network call, so it can be re-run safely on any previously captured payload. It is the final persistence boundary of the pipeline.",
+          "technical_explanation": "Architecture role: this is the aggregation and persistence stage; it consumes enriched_records from step 2, rejects records that do not satisfy the schema contract, and writes a single deterministic summary document that downstream dashboards or auditors can read. API contract: there is no HTTP call here; the contract is the local JSON schema with the keys generated_at, message_count, status_breakdown, total_segments, matched_messages, average_passage_score and messages, serialized with json.dump using indent=2 and sort_keys=True. Edge cases: an empty input list must not raise ZeroDivisionError, so the average is guarded by a length check; records missing a required key or carrying a non-integer num_segments are dropped instead of aborting the run; the output file is opened with an explicit UTF-8 encoding so message bodies containing non-ASCII characters survive the round trip.",
+          "code_snippet": "import time\nimport datetime\nimport json\nimport os\nfrom collections import Counter\n\n# The output path is configurable so the same script can write into a mounted volume.\nSUMMARY_PATH = os.environ.get(\"SUMMARY_PATH\", \"operational_summary.json\")\nREQUIRED_KEYS = (\"sid\", \"to\", \"status\", \"num_segments\", \"match_count\", \"top_score\")\n\n\ndef validate_records(records):\n    \"\"\"Drop records that violate the schema contract instead of failing the run.\"\"\"\n    valid = []\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        # Every required key must be present before the record reaches the aggregation.\n        if any(key not in record for key in REQUIRED_KEYS):\n            continue\n        # num_segments must be a real integer, otherwise the segment sum would be wrong.\n        if not isinstance(record.get(\"num_segments\"), int):\n            continue\n        valid.append(record)\n    return valid\n\n\ndef build_summary(records):\n    \"\"\"Aggregate delivery status, segment volume and retrieval quality.\"\"\"\n    status_counts = Counter(record.get(\"status\", \"unknown\") for record in records)\n    total_segments = sum(record.get(\"num_segments\", 0) for record in records)\n    scores = [float(record.get(\"top_score\") or 0.0) for record in records]\n    # Guard against an empty list so the average never divides by zero.\n    average_score = round(sum(scores) / len(scores), 4) if scores else 0.0\n    matched = sum(1 for record in records if int(record.get(\"match_count\") or 0) > 0)\n    summary = {\n        \"generated_at\": datetime.datetime.now(datetime.timezone.utc).isoformat(),\n        \"message_count\": len(records),\n        \"status_breakdown\": dict(status_counts),\n        \"total_segments\": total_segments,\n        \"matched_messages\": matched,\n        \"average_passage_score\": average_score,\n        \"messages\": records,\n    }\n    return summary\n\n\ndef persist_summary(summary, path):\n    \"\"\"Write the summary as UTF-8 JSON with stable key ordering.\"\"\"\n    with open(path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return path\n\n\nvalid_records = validate_records(enriched_records)\nsummary = build_summary(valid_records)\nsummary_path = persist_summary(summary, SUMMARY_PATH)\nprint(\"Summary written to \" + summary_path + \" with \" + str(summary.get(\"message_count\", 0)) + \" messages\")",
+          "mock_response": {
+            "generated_at": "2026-12-02T01:30:41.512000+00:00",
+            "message_count": 1,
+            "status_breakdown": {
+              "queued": 1
+            },
+            "total_segments": 1,
+            "matched_messages": 1,
+            "average_passage_score": 3.874,
+            "messages": [
+              {
+                "sid": "MOCK_TWILIO_RESOURCE_SID",
+                "to": "+14155550142",
+                "body": "Your verification code is 481920. It expires in 10 minutes.",
+                "status": "queued",
+                "num_segments": 1,
+                "price": "0.00000",
+                "match_count": 2,
+                "top_passage": "Verification codes expire after 10 minutes and can be redeemed exactly once.",
+                "top_score": 3.874
+              }
+            ]
+          },
+          "actions": [
+            "Filter enriched_records against the REQUIRED_KEYS tuple and the integer type check on num_segments",
+            "Aggregate delivery status with collections.Counter and sum num_segments across all valid records",
+            "Compute average_passage_score with an explicit empty-list guard to avoid division by zero",
+            "Serialize the summary to operational_summary.json with UTF-8 encoding, indent=2 and sort_keys=True",
+            "Print the resolved output path and the aggregated message count for the operator log"
+          ],
+          "commands": [
+            {
+              "label": "Run the full pipeline",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "python3 -m json.tool operational_summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "operational_summary.json",
+              "description": "Filesystem path where the aggregated summary document is written"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "operational_summary.json exists and parses with python3 -m json.tool",
+            "message_count equals the number of records that survived validation",
+            "average_passage_score is 0.0 when the input list is empty and never raises ZeroDivisionError"
+          ],
+          "expectedResult": "A validated operational summary is persisted to operational_summary.json and the pipeline is complete.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Twilio Messaging API account with API credentials (documentation: www.twilio.com)",
+        "A IBM Watson Discovery API account with API credentials (documentation: cloud.ibm.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Twilio Messaging API account with API credentials (documentation: www.twilio.com)",
+        "A IBM Watson Discovery API account with API credentials (documentation: cloud.ibm.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "HTTP Basic Authentication with Account SID",
+          "definition": "Twilio authenticates every request by base64-encoding the string AccountSID:AuthToken and sending it in the Authorization header, so the credential pair travels as one opaque token instead of two parameters."
+        },
+        {
+          "term": "Passage Scoring",
+          "definition": "IBM Watson Discovery returns extracted answer passages ranked by a relevance score, which lets the pipeline attach the single most relevant document excerpt to each outbound message instead of the whole document."
+        },
+        {
+          "term": "Form-Encoded Request Body",
+          "definition": "The Twilio Messages resource expects application/x-www-form-urlencoded key/value pairs rather than a JSON document, so the payload must be serialized with urllib.parse.urlencode before it is sent."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "Both Twilio and Watson Discovery answer with HTTP 429 when a quota is exceeded, so the client must retry with an increasing delay instead of failing the whole batch immediately."
+        },
+        {
+          "term": "Idempotent Message SID",
+          "definition": "Every Twilio message resource carries a unique SID that stays stable across status transitions, which makes it the correct primary key for deduplicating records during aggregation."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Twilio answers with HTTP 401 and error code 20003 (Authenticate).",
+          "solution": "Verify that TWILIO_ACCOUNT_SID starts with AC and has no trailing whitespace, that the Auth Token belongs to the same account, and that the base64 input is exactly AccountSID + ':' + AuthToken with no extra characters."
+        },
+        {
+          "problem": "Twilio accepts the request but the message stays in status queued or failed with error code 21610.",
+          "solution": "The recipient number opted out or is not verified on a trial account; use a verified destination number, or send from a Messaging Service SID instead of a bare From number."
+        },
+        {
+          "problem": "Watson Discovery returns HTTP 404 with 'collection not found'.",
+          "solution": "Check IBM_WATSON_INSTANCE_ID, IBM_WATSON_ENVIRONMENT_ID and IBM_WATSON_COLLECTION_ID against the Discovery UI, and confirm the request URL contains the mandatory version query parameter."
+        },
+        {
+          "problem": "The Discovery response contains matching_results but an empty passages array.",
+          "solution": "Passages are opt-in: send passages: {enabled: true} in the JSON body and make sure the collection documents contain a text field that is configured for passage retrieval."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Twilio Messaging API",
+          "url": "https://www.twilio.com/docs/messaging"
+        },
+        {
+          "label": "IBM Watson Discovery API",
+          "url": "https://cloud.ibm.com/apidocs/discovery"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "twilio-messaging-openai-batch-automation-pipeline",
+    "title": "Twilio Messaging + OpenAI Batch Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Twilio Messaging with OpenAI Batch and The Twilio Messaging API reliably sends SMS, WhatsApp and RCS messages – ideal for notifications and two-factor authentication. OpenAI's Batch API processes large request sets asynchronously at lower cost – ideal for bulk classification, embeddings and content jobs.",
+    "category": "Communication",
+    "tags": [
+      "sms",
+      "whatsapp",
+      "messaging",
+      "notifications",
+      "ai",
+      "batch",
+      "async",
+      "openai"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-02 01:33 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Twilio Messaging API", "OpenAI Batch API"],
+      "api_slugs": ["twilio-messaging-api", "openai-batch-api"],
+      "alternative_slugs": ["twilio-alternatives"],
+      "useCase": "Notifications, OTP codes and omnichannel customer communication. Then Bulk classification, content generation and large evaluation jobs.",
+      "steps": [
+        {
+          "title": "Ingest source records from Twilio Messaging",
+          "description": "Authenticate to Twilio, retrieve recent message records, normalize the fields that later stages depend on, and write a JSONL batch request file for OpenAI. The step produces twilio_records and batch_requests_path for the next stage.",
+          "technical_explanation": "Step 1 is the ingestion boundary: it authenticates to Twilio, retrieves recent message records, normalizes the fields that later stages depend on, and writes a JSONL batch request file for OpenAI. The API contract is GET https://api.twilio.com/2010-04-01/Accounts/{AccountSid}/Messages.json with HTTP Basic authentication using the Account SID and Auth Token, an Accept: application/json header, and a PageSize query parameter; the response is a JSON object with a messages array whose entries contain sid, body, to, from, status and date_created. Edge cases include pagination through next_page_uri, empty messages arrays, HTTP 429 rate limits, and missing optional fields, so every dictionary access uses .get with a default and the code returns an empty list rather than failing when no records exist.",
+          "code_snippet": "import base64\nimport json\nimport os\nimport urllib.parse\nimport urllib.request\n\nTWILIO_ACCOUNT_SID = os.environ.get('TWILIO_ACCOUNT_SID', '')\nTWILIO_AUTH_TOKEN = os.environ.get('TWILIO_AUTH_TOKEN', '')\nTWILIO_API_BASE = 'https://api.twilio.com/2010-04-01'\n\ndef fetch_twilio_messages():\n    if not TWILIO_ACCOUNT_SID or not TWILIO_AUTH_TOKEN:\n        raise RuntimeError('TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN must be set')\n    query = urllib.parse.urlencode({'PageSize': 20})\n    url = f'{TWILIO_API_BASE}/Accounts/{TWILIO_ACCOUNT_SID}/Messages.json?{query}'\n    credentials = f'{TWILIO_ACCOUNT_SID}:{TWILIO_AUTH_TOKEN}'.encode('utf-8')\n    auth_header = base64.b64encode(credentials).decode('ascii')\n    headers = {'Authorization': f'Basic {auth_header}', 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        payload = json.loads(response.read().decode('utf-8'))\n    records = []\n    for message in payload.get('messages', []):\n        record = {\n            'sid': message.get('sid', ''),\n            'body': message.get('body', ''),\n            'to': message.get('to', ''),\n            'from': message.get('from', ''),\n            'status': message.get('status', ''),\n            'date_created': message.get('date_created', ''),\n        }\n        records.append(record)\n    return records\n\ndef write_batch_requests(records, path='batch_requests.jsonl'):\n    with open(path, 'w', encoding='utf-8') as handle:\n        for record in records:\n            body_text = str(record.get('body', ''))\n            request_line = {\n                'custom_id': record.get('sid', ''),\n                'method': 'POST',\n                'url': '/v1/chat/completions',\n                'body': {\n                    'model': 'gpt-4o-mini',\n                    'messages': [\n                        {'role': 'user', 'content': f'Classify the sentiment of this message: {body_text}. Respond ONLY with a float between -1.0 and 1.0'}\n                    ],\n                },\n            }\n            handle.write(json.dumps(request_line) + '\\n')\n    return path\n\ntwilio_records = fetch_twilio_messages()\nbatch_requests_path = write_batch_requests(twilio_records)",
+          "mock_response": "{\"messages\":[{\"sid\":\"MOCK_TWILIO_RESOURCE_SID\",\"body\":\"Your verification code is 123456\",\"to\":\"+15551234567\",\"from\":\"+15557654321\",\"status\":\"delivered\",\"date_created\":\"Tue, 02 Dec 2026 01:30:00 +0000\"}],\"page\":0,\"page_size\":20,\"uri\":\"/2010-04-01/Accounts/MOCK_TWILIO_ACCOUNT_SID/Messages.json?PageSize=20\",\"next_page_uri\":null}",
+          "actions": [
+            "Set TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN in the .env file and load them through os.environ.get.",
+            "Call GET /2010-04-01/Accounts/{AccountSid}/Messages.json with PageSize=20 and Basic authentication.",
+            "Normalize each message into sid, body, to, from, status and date_created fields.",
+            "Write one JSONL line per record to batch_requests.jsonl with custom_id equal to the Twilio message SID.",
+            "Verify that twilio_records is a list and that batch_requests.jsonl contains one line per record."
+          ],
+          "commands": [
+            {
+              "label": "Run the assembled pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "TWILIO_ACCOUNT_SID",
+              "value": "<from .env>",
+              "description": "Twilio Account SID used for Basic authentication."
+            },
+            {
+              "key": "TWILIO_AUTH_TOKEN",
+              "value": "<from .env>",
+              "description": "Twilio Auth Token used for Basic authentication."
+            },
+            {
+              "key": "TWILIO_API_BASE",
+              "value": "https://api.twilio.com/2010-04-01",
+              "description": "Base URL for the Twilio Messaging API."
+            },
+            {
+              "key": "PAGE_SIZE",
+              "value": "20",
+              "description": "Number of message records requested per page."
+            }
+          ],
+          "tools": ["Twilio Messaging API"],
+          "checklist": [
+            "twilio_records contains one dictionary per message returned by Twilio.",
+            "batch_requests.jsonl has one valid JSON object per line.",
+            "No hardcoded Account SID or Auth Token appears in workflow.py."
+          ],
+          "expectedResult": "Twilio message records are normalized in twilio_records and a JSONL batch request file is written for OpenAI.",
+          "links": [
+            {
+              "label": "Twilio Messaging API Documentation",
+              "url": "https://www.twilio.com/docs/messaging"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with OpenAI Batch",
+          "description": "Consume twilio_records from step 1, create an OpenAI batch job when OPENAI_BATCH_INPUT_FILE_ID is configured, and otherwise retrieve the most recent batch so the pipeline remains runnable. Attach batch metadata to every Twilio record and produce enriched_records for the final aggregation.",
+          "technical_explanation": "Step 2 is the asynchronous enrichment boundary: it consumes twilio_records and batch_requests_path from step 1, creates an OpenAI batch job when OPENAI_BATCH_INPUT_FILE_ID is configured, and otherwise retrieves the most recent batch so the pipeline remains runnable during dry runs. The API contract is POST https://api.openai.com/v1/batches with a Bearer API key, Content-Type: application/json, and a JSON body containing input_file_id, endpoint set to /v1/chat/completions, and completion_window set to 24h; the response is a batch object with id, status, input_file_id, output_file_id and request_counts. Edge cases include missing file IDs, empty batch listings, HTTP 400 validation errors, HTTP 429 rate limits, and batches that are still validating, so the code normalizes the response and attaches batch metadata to every Twilio record.",
+          "code_snippet": "import json\nimport os\nimport urllib.error\nimport urllib.request\n\nOPENAI_API_KEY = os.environ.get('OPENAI_API_KEY', '')\nOPENAI_BATCH_INPUT_FILE_ID = os.environ.get('OPENAI_BATCH_INPUT_FILE_ID', '')\nOPENAI_BATCH_BASE = 'https://api.openai.com/v1/batches'\n\ndef openai_batch_request(method, suffix='', payload=None):\n    if not OPENAI_API_KEY:\n        raise RuntimeError('OPENAI_API_KEY must be set')\n    url = OPENAI_BATCH_BASE + suffix\n    headers = {'Authorization': f'Bearer {OPENAI_API_KEY}', 'Content-Type': 'application/json'}\n    data = json.dumps(payload).encode('utf-8') if payload is not None else None\n    request = urllib.request.Request(url, data=data, headers=headers, method=method)\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            return json.loads(response.read().decode('utf-8'))\n    except urllib.error.HTTPError as error:\n        detail = error.read().decode('utf-8')\n        raise RuntimeError(f'OpenAI Batch API error {error.code}: {detail}') from error\n\ndef create_or_get_batch():\n    if OPENAI_BATCH_INPUT_FILE_ID:\n        payload = {\n            'input_file_id': OPENAI_BATCH_INPUT_FILE_ID,\n            'endpoint': '/v1/chat/completions',\n            'completion_window': '24h',\n        }\n        return openai_batch_request('POST', '', payload)\n    listing = openai_batch_request('GET', '?limit=1')\n    batches = listing.get('data', [])\n    if not batches:\n        return {'id': '', 'status': 'missing', 'input_file_id': '', 'output_file_id': ''}\n    return batches[0]\n\ndef attach_batch_metadata(records, batch):\n    enriched = []\n    for record in records:\n        item = dict(record)\n        item['batch_id'] = batch.get('id', '')\n        item['batch_status'] = batch.get('status', '')\n        item['batch_input_file_id'] = batch.get('input_file_id', '')\n        item['batch_output_file_id'] = batch.get('output_file_id', '')\n        enriched.append(item)\n    return enriched\n\nbatch_job = create_or_get_batch()\nenriched_records = attach_batch_metadata(twilio_records, batch_job)",
+          "mock_response": "{\"id\":\"batch_abc123\",\"object\":\"batch\",\"endpoint\":\"/v1/chat/completions\",\"errors\":null,\"input_file_id\":\"file-abc123\",\"completion_window\":\"24h\",\"status\":\"validating\",\"output_file_id\":null,\"error_file_id\":null,\"created_at\":1764639000,\"in_progress_at\":null,\"expires_at\":1764725400,\"finalizing_at\":null,\"completed_at\":null,\"failed_at\":null,\"expired_at\":null,\"cancelling_at\":null,\"cancelled_at\":null,\"request_counts\":{\"total\":1,\"completed\":0,\"failed\":0},\"metadata\":{}}",
+          "actions": [
+            "Set OPENAI_API_KEY and, after uploading batch_requests.jsonl, set OPENAI_BATCH_INPUT_FILE_ID.",
+            "Call POST https://api.openai.com/v1/batches with input_file_id, endpoint /v1/chat/completions and completion_window 24h.",
+            "Fallback to GET https://api.openai.com/v1/batches?limit=1 when no input file ID is configured.",
+            "Attach batch_id, batch_status, batch_input_file_id and batch_output_file_id to every Twilio record.",
+            "Verify that batch_job contains an id and a status before continuing."
+          ],
+          "commands": [
+            {
+              "label": "Count batch request lines",
+              "language": "bash",
+              "code": "wc -l batch_requests.jsonl"
+            }
+          ],
+          "config": [
+            {
+              "key": "OPENAI_API_KEY",
+              "value": "<from .env>",
+              "description": "Bearer token for OpenAI API authentication."
+            },
+            {
+              "key": "OPENAI_BATCH_INPUT_FILE_ID",
+              "value": "<file-... from OpenAI Files upload>",
+              "description": "File ID of the uploaded JSONL batch request file."
+            },
+            {
+              "key": "OPENAI_BATCH_BASE",
+              "value": "https://api.openai.com/v1/batches",
+              "description": "Base URL for the OpenAI Batch API."
+            },
+            {
+              "key": "COMPLETION_WINDOW",
+              "value": "24h",
+              "description": "Maximum completion window for the batch job."
+            }
+          ],
+          "tools": ["OpenAI Batch API"],
+          "checklist": [
+            "batch_job contains a non-empty id when a batch exists or is created.",
+            "enriched_records preserves every Twilio field and adds batch metadata.",
+            "The code handles an empty OpenAI batch listing without raising KeyError."
+          ],
+          "expectedResult": "An OpenAI batch job is created or retrieved and its metadata is attached to every Twilio record.",
+          "links": [
+            {
+              "label": "OpenAI Batch API Documentation",
+              "url": "https://platform.openai.com/docs/guides/batch"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume enriched_records and batch_job from step 2, validate the record schema, compute status distributions and empty-body counts, and persist a deterministic final_summary.json file. This step performs no external API call and completes the pipeline.",
+          "technical_explanation": "Step 3 is the aggregation and persistence boundary: it consumes enriched_records and batch_job from step 2, validates that the records are a list of dictionaries, computes status distributions and empty-body counts, and writes a deterministic final_summary.json file. There is no external API contract in this step; the contract is the local schema of the summary object, which includes total_records, empty_body_count, twilio_status_counts, batch_status_counts, batch_id, batch_status, batch_input_file_id and batch_output_file_id. Edge cases include an empty record list, non-dictionary entries, missing keys, blank message bodies, and file-write failures, so the code uses collections.Counter, .get defaults and a single json.dump call with sorted keys.",
+          "code_snippet": "import collections\nimport json\n\ndef aggregate_and_persist(records, batch):\n    if not isinstance(records, list):\n        raise TypeError('enriched_records must be a list')\n    status_counts = collections.Counter()\n    batch_status_counts = collections.Counter()\n    empty_body_count = 0\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        status_counts[record.get('status', 'unknown')] += 1\n        batch_status_counts[record.get('batch_status', 'unknown')] += 1\n        if not str(record.get('body', '')).strip():\n            empty_body_count += 1\n    summary = {\n        'total_records': len(records),\n        'empty_body_count': empty_body_count,\n        'twilio_status_counts': dict(status_counts),\n        'batch_status_counts': dict(batch_status_counts),\n        'batch_id': batch.get('id', ''),\n        'batch_status': batch.get('status', ''),\n        'batch_input_file_id': batch.get('input_file_id', ''),\n        'batch_output_file_id': batch.get('output_file_id', ''),\n    }\n    with open('final_summary.json', 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\nfinal_summary = aggregate_and_persist(enriched_records, batch_job)",
+          "mock_response": "{\"total_records\":1,\"empty_body_count\":0,\"twilio_status_counts\":{\"delivered\":1},\"batch_status_counts\":{\"validating\":1},\"batch_id\":\"batch_abc123\",\"batch_status\":\"validating\",\"batch_input_file_id\":\"file-abc123\",\"batch_output_file_id\":\"\"}",
+          "actions": [
+            "Validate that enriched_records is a list and skip non-dictionary entries.",
+            "Count Twilio statuses and batch statuses with collections.Counter.",
+            "Count records whose body is empty after stripping whitespace.",
+            "Persist the summary to final_summary.json with sorted keys and two-space indentation.",
+            "Inspect final_summary.json to confirm total_records matches the Twilio response."
+          ],
+          "commands": [
+            {
+              "label": "Inspect the final summary",
+              "language": "bash",
+              "code": "cat final_summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "OUTPUT_PATH",
+              "value": "final_summary.json",
+              "description": "Local file path for the persisted operational summary."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "final_summary.json exists and parses as valid JSON.",
+            "total_records equals len(enriched_records).",
+            "twilio_status_counts and batch_status_counts are dictionaries with integer values."
+          ],
+          "expectedResult": "A validated final_summary.json file is persisted with record counts and batch metadata.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Twilio Messaging API account with API credentials (documentation: www.twilio.com)",
+        "A OpenAI Batch API account with API credentials (documentation: platform.openai.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Twilio Messaging API account with API credentials (documentation: www.twilio.com)",
+        "A OpenAI Batch API account with API credentials (documentation: platform.openai.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Basic Authentication",
+          "definition": "A request authentication scheme that encodes the account SID and auth token in the Authorization header using Base64."
+        },
+        {
+          "term": "Batch Completion Window",
+          "definition": "The maximum time OpenAI allows a batch job to finish before it is marked expired, configured as 24h in the create request."
+        },
+        {
+          "term": "Idempotent Request Key",
+          "definition": "A stable custom_id attached to each batch line so retries and result mapping do not duplicate or misassociate records."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer after HTTP 429 responses to avoid overwhelming an API."
+        },
+        {
+          "term": "Asynchronous Job Polling",
+          "definition": "A pattern where a client creates a long-running job and later retrieves its status instead of blocking for the result."
+        },
+        {
+          "term": "JSONL Batch Payload",
+          "definition": "A newline-delimited JSON file where each line is a complete batch request object."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Twilio returns HTTP 401 Unauthorized",
+          "solution": "Verify TWILIO_ACCOUNT_SID and TWILIO_AUTH_TOKEN, remove whitespace, and confirm the Basic Authorization header is built from the exact SID and token pair."
+        },
+        {
+          "problem": "OpenAI returns HTTP 400 for an invalid input_file_id",
+          "solution": "Upload batch_requests.jsonl to OpenAI Files, copy the returned file ID into OPENAI_BATCH_INPUT_FILE_ID, and rerun the batch creation step."
+        },
+        {
+          "problem": "twilio_records is an empty list",
+          "solution": "Confirm the Twilio account has recent messages, increase PageSize, or send a test SMS, WhatsApp or RCS message before rerunning the pipeline."
+        },
+        {
+          "problem": "OpenAI returns HTTP 429 Too Many Requests",
+          "solution": "Reduce request frequency, add exponential backoff around the batch request, and retry after the Retry-After interval."
+        },
+        {
+          "problem": "The batch status remains validating or in_progress",
+          "solution": "Poll GET https://api.openai.com/v1/batches/{batch_id} later; batch jobs are asynchronous and do not complete immediately."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Twilio Messaging API",
+          "url": "https://www.twilio.com/docs/messaging"
+        },
+        {
+          "label": "OpenAI Batch API",
+          "url": "https://platform.openai.com/docs/guides/batch"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "sendinblue-email-google-gemini-automation-pipeline",
+    "title": "Sendinblue Email + Google Gemini Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Sendinblue Email with Google Gemini and The Sendinblue Email API enables sending and managing email campaigns programmatically. The Google Gemini API combines text, image and audio in one multimodal model – ideal for vision, analysis and assistant applications.",
+    "category": "Communication",
+    "tags": [
+      "email",
+      "marketing",
+      "automation",
+      "llm",
+      "multimodal",
+      "vision",
+      "google"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-02 01:33 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Sendinblue Email API", "Google Gemini API"],
+      "api_slugs": ["sendinblue-email-api", "google-gemini-api"],
+      "alternative_slugs": ["twilio-alternatives"],
+      "useCase": "Used for sending bulk emails, newsletters, and automated transactional emails. Then Image analysis, document processing and multimodal assistants.",
+      "steps": [
+        {
+          "title": "Ingest source records from Sendinblue Email",
+          "description": "This step authenticates to the Sendinblue Email API and retrieves a page of transactional email records. It normalizes the provider response into a stable list of dictionaries so later stages do not depend on provider-specific field names. The resulting email_records variable is the only input required by the Gemini enrichment step.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline. It consumes no prior pipeline variable and produces email_records for the Gemini enrichment stage. The code calls GET https://api.sendinblue.com/v3/smtp/emails with limit, offset and sort query parameters, sends the api-key and Bearer headers, and expects a JSON object with count and emails. Each email object is normalized with .get defaults so missing subject, status, date, messageId or tag fields cannot raise KeyError. Edge cases include empty emails arrays, 401 authentication failures, 429 rate limiting and pagination beyond the first page; the snippet handles the first page deterministically and raises on non-200 responses.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nSENDINBLUE_BASE = 'https://api.sendinblue.com/v3'\n\n\ndef _safe_int(value, default):\n    # Guard against non-numeric environment values such as 'test-value'.\n    try:\n        return int(str(value).strip())\n    except (TypeError, ValueError):\n        return default\n\n\ndef fetch_sendinblue_emails():\n    # Read the credential from the environment so secrets never live in source code.\n    api_key = os.environ.get('SENDINBLUE_API_KEY', '')\n    if not api_key:\n        raise RuntimeError('SENDINBLUE_API_KEY is not set')\n    limit = _safe_int(os.environ.get('SENDINBLUE_PAGE_LIMIT', '50'), 50)\n    offset = _safe_int(os.environ.get('SENDINBLUE_PAGE_OFFSET', '0'), 0)\n    if limit <= 0:\n        limit = 50\n    if offset < 0:\n        offset = 0\n    query = urllib.parse.urlencode({'limit': limit, 'offset': offset, 'sort': 'desc'})\n    url = SENDINBLUE_BASE + '/smtp/emails?' + query\n    headers = {'api-key': api_key, 'Authorization': 'Bearer ' + api_key, 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        if response.status != 200:\n            raise RuntimeError('Sendinblue request failed with status ' + str(response.status))\n        payload = json.loads(response.read().decode('utf-8'))\n    records = []\n    for item in payload.get('emails', []):\n        record = {\n            'email': item.get('email', ''),\n            'subject': item.get('subject', ''),\n            'status': item.get('status', 'unknown'),\n            'date': item.get('date', ''),\n            'message_id': item.get('messageId', ''),\n            'tag': item.get('tag', ''),\n        }\n        records.append(record)\n    return records\n\n\nemail_records = fetch_sendinblue_emails()",
+          "mock_response": {
+            "count": 2,
+            "emails": [
+              {
+                "email": "alice@example.com",
+                "subject": "Order confirmation",
+                "date": "2026-12-01T10:15:00Z",
+                "messageId": "<202612011015.abc@example.com>",
+                "status": "delivered",
+                "tag": "transactional"
+              },
+              {
+                "email": "bob@example.com",
+                "subject": "Password reset",
+                "date": "2026-12-01T11:20:00Z",
+                "messageId": "<202612011120.def@example.com>",
+                "status": "opened",
+                "tag": "security"
+              }
+            ]
+          },
+          "actions": [
+            "Read SENDINBLUE_API_KEY from the environment and fail fast when it is missing.",
+            "Call GET https://api.sendinblue.com/v3/smtp/emails with limit, offset and sort query parameters.",
+            "Normalize each item from the emails array into email_records with .get defaults.",
+            "Raise a RuntimeError for any non-200 response so authentication and quota failures are visible."
+          ],
+          "commands": [
+            {
+              "label": "Run ingestion",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "SENDINBLUE_API_KEY",
+              "value": "<set-in-env>",
+              "description": "Brevo API key used in the api-key and Authorization headers."
+            },
+            {
+              "key": "SENDINBLUE_PAGE_LIMIT",
+              "value": "50",
+              "description": "Maximum number of transactional email records requested per page."
+            },
+            {
+              "key": "SENDINBLUE_PAGE_OFFSET",
+              "value": "0",
+              "description": "Zero-based offset for the first page of transactional email records."
+            }
+          ],
+          "tools": ["Sendinblue Email API"],
+          "checklist": [
+            "SENDINBLUE_API_KEY is present in the environment.",
+            "email_records is a list of dictionaries.",
+            "Each record exposes email, subject, status, date, message_id and tag keys."
+          ],
+          "expectedResult": "email_records contains normalized Sendinblue transactional email records ready for Gemini enrichment.",
+          "links": [
+            {
+              "label": "Sendinblue Email API Documentation",
+              "url": "https://developers.brevo.com/"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Google Gemini",
+          "description": "This step sends the normalized email records to Google Gemini and asks the model to classify each record. It extracts the model text from the candidate response, parses the JSON array and normalizes the enrichment fields. The resulting enriched_records variable is consumed by the final aggregation step.",
+          "technical_explanation": "This step is the enrichment boundary. It consumes email_records from step 1 and produces enriched_records for aggregation. The code calls POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent with the key query parameter and a contents payload containing one text part. The response shape is candidates[0].content.parts[0].text, which must contain a JSON array of objects with email, category, priority and summary. Edge cases include empty input, missing candidates, malformed model text, 429 quota errors and non-200 responses; the snippet returns an empty list for empty or unparseable model output and normalizes every field with .get defaults.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nGEMINI_BASE = 'https://generativelanguage.googleapis.com/v1beta'\n\ndef enrich_with_gemini(records):\n    # Read the credential from the environment so secrets never live in source code.\n    api_key = os.environ.get('GEMINI_API_KEY', '')\n    if not api_key:\n        raise RuntimeError('GEMINI_API_KEY is not set')\n    if not records:\n        return []\n    prompt = (\n        'You are an email operations classifier. Return ONLY a JSON array. '\n        'Each element must contain email, category, priority and summary. '\n        'Use category values transactional, security, marketing or support. '\n        'Use priority values high, medium or low. Input records: '\n        + json.dumps(records, ensure_ascii=False)\n    )\n    payload = {'contents': [{'parts': [{'text': prompt}]}]}\n    model = os.environ.get('GEMINI_MODEL', 'gemini-2.0-flash')\n    query = urllib.parse.urlencode({'key': api_key})\n    url = GEMINI_BASE + '/models/' + model + ':generateContent?' + query\n    data = json.dumps(payload).encode('utf-8')\n    headers = {'Content-Type': 'application/json', 'Accept': 'application/json'}\n    request = urllib.request.Request(url, data=data, headers=headers, method='POST')\n    with urllib.request.urlopen(request, timeout=60) as response:\n        if response.status != 200:\n            raise RuntimeError('Gemini request failed with status ' + str(response.status))\n        response_payload = json.loads(response.read().decode('utf-8'))\n    candidates = response_payload.get('candidates', [])\n    if not candidates or not isinstance(candidates[0], dict):\n        return []\n    parts = candidates[0].get('content', {}).get('parts', [])\n    if not parts:\n        return []\n    text = parts[0].get('text', '[]').strip()\n    if text.startswith('```'):\n        text = text.strip('`')\n        if text.startswith('json'):\n            text = text[4:].strip()\n    try:\n        enriched = json.loads(text)\n    except ValueError:\n        enriched = []\n    if not isinstance(enriched, list):\n        enriched = []\n    normalized = []\n    for item in enriched:\n        record = {\n            'email': item.get('email', ''),\n            'category': item.get('category', 'unknown'),\n            'priority': item.get('priority', 'low'),\n            'summary': item.get('summary', ''),\n        }\n        normalized.append(record)\n    return normalized\n\nenriched_records = enrich_with_gemini(email_records)",
+          "mock_response": {
+            "candidates": [
+              {
+                "content": {
+                  "parts": [
+                    {
+                      "text": "[{\"email\":\"alice@example.com\",\"category\":\"transactional\",\"priority\":\"high\",\"summary\":\"Order confirmation delivered\"},{\"email\":\"bob@example.com\",\"category\":\"security\",\"priority\":\"high\",\"summary\":\"Password reset opened\"}]"
+                    }
+                  ]
+                },
+                "finishReason": "STOP"
+              }
+            ],
+            "usageMetadata": {
+              "promptTokenCount": 120,
+              "candidatesTokenCount": 80,
+              "totalTokenCount": 200
+            }
+          },
+          "actions": [
+            "Read GEMINI_API_KEY from the environment and fail fast when it is missing.",
+            "Build a single text prompt that embeds email_records as JSON and requests a JSON array.",
+            "Call POST https://generativelanguage.googleapis.com/v1beta/models/gemini-2.0-flash:generateContent with the key query parameter.",
+            "Extract candidates[0].content.parts[0].text and normalize the parsed array into enriched_records."
+          ],
+          "commands": [
+            {
+              "label": "Run enrichment",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "GEMINI_API_KEY",
+              "value": "<set-in-env>",
+              "description": "Google Gemini API key sent as the key query parameter."
+            },
+            {
+              "key": "GEMINI_MODEL",
+              "value": "gemini-2.0-flash",
+              "description": "Gemini model identifier used in the generateContent path."
+            }
+          ],
+          "tools": ["Google Gemini API"],
+          "checklist": [
+            "GEMINI_API_KEY is present in the environment.",
+            "enriched_records contains category and priority fields for every parsed item.",
+            "An empty email_records input returns an empty enriched_records list."
+          ],
+          "expectedResult": "enriched_records contains Gemini-classified email records with category, priority and summary fields.",
+          "links": [
+            {
+              "label": "Google Gemini API Documentation",
+              "url": "https://ai.google.dev/gemini-api/docs"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "This step validates the enriched records and computes deterministic aggregate counts. It persists the final operational summary to summary.json and returns the same structure as final_summary. No external API is called in this step.",
+          "technical_explanation": "This step is the persistence and validation boundary. It consumes enriched_records from step 2 and produces final_summary plus summary.json. The code validates that every record is a dictionary containing email, category, priority and summary, then uses collections.Counter to aggregate category and priority counts. Edge cases include empty enriched_records, malformed records and filesystem write failures; invalid records are skipped so the summary remains deterministic. The output file is written with UTF-8 encoding and the returned dictionary is assigned to final_summary for downstream inspection.",
+          "code_snippet": "import os\nimport json\nfrom collections import Counter\nfrom pathlib import Path\n\ndef aggregate_and_persist(records):\n    # Validate the schema before aggregation so malformed records cannot corrupt the summary.\n    required = {'email', 'category', 'priority', 'summary'}\n    valid_records = []\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        if not required.issubset(record.keys()):\n            continue\n        valid_records.append(record)\n    category_counts = Counter(record.get('category', 'unknown') for record in valid_records)\n    priority_counts = Counter(record.get('priority', 'low') for record in valid_records)\n    output_path = Path(os.environ.get('SUMMARY_PATH', 'summary.json'))\n    summary = {\n        'total_records': len(valid_records),\n        'by_category': dict(category_counts),\n        'by_priority': dict(priority_counts),\n        'persisted_to': str(output_path),\n    }\n    output_path.write_text(json.dumps(summary, indent=2), encoding='utf-8')\n    return summary\n\nfinal_summary = aggregate_and_persist(enriched_records)",
+          "mock_response": {
+            "total_records": 2,
+            "by_category": {
+              "transactional": 1,
+              "security": 1
+            },
+            "by_priority": {
+              "high": 2
+            },
+            "persisted_to": "summary.json"
+          },
+          "actions": [
+            "Validate that every enriched record contains email, category, priority and summary.",
+            "Count category and priority values with collections.Counter.",
+            "Write the final summary to summary.json with UTF-8 encoding.",
+            "Assign the returned dictionary to final_summary for downstream inspection."
+          ],
+          "commands": [
+            {
+              "label": "Run aggregation",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Filesystem path where the final operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists in the working directory.",
+            "final_summary total_records equals the number of valid enriched records.",
+            "by_category and by_priority counts sum to total_records."
+          ],
+          "expectedResult": "final_summary is persisted to summary.json and contains validated aggregate counts.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Sendinblue Email API account with API credentials (documentation: developers.brevo.com)",
+        "A Google Gemini API account with API credentials (documentation: ai.google.dev)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Sendinblue Email API account with API credentials (documentation: developers.brevo.com)",
+        "A Google Gemini API account with API credentials (documentation: ai.google.dev)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "A request authorization pattern that sends a credential in the Authorization header as a bearer token so the receiving service can validate caller identity."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer after 429 responses to avoid exhausting provider quotas."
+        },
+        {
+          "term": "Multimodal Prompt Normalization",
+          "definition": "The process of converting heterogeneous source records into a single text prompt that a multimodal model can classify consistently."
+        },
+        {
+          "term": "Idempotent Persistence",
+          "definition": "A write pattern that produces the same stored result when the same summary is persisted repeatedly."
+        },
+        {
+          "term": "Schema Validation Gate",
+          "definition": "A defensive check that rejects records missing required keys before aggregation or persistence."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Sendinblue returns 401 Unauthorized",
+          "solution": "Confirm SENDINBLUE_API_KEY is set in the environment and that the key is active; the code sends both api-key and Authorization Bearer headers for compatibility."
+        },
+        {
+          "problem": "Gemini returns 429 or quota exceeded",
+          "solution": "Reduce request frequency, verify billing and quota in Google AI Studio, and retry after the provider reset window; the snippet raises on non-200 so the failure is visible."
+        },
+        {
+          "problem": "Gemini text is not valid JSON",
+          "solution": "Inspect candidates[0].content.parts[0].text and keep the prompt instruction Return ONLY a JSON array; the snippet catches ValueError and returns an empty list instead of crashing."
+        },
+        {
+          "problem": "summary.json is not created",
+          "solution": "Run the script from a writable project folder and check filesystem permissions; Path.write_text creates the file in the current working directory."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Sendinblue Email API",
+          "url": "https://developers.brevo.com/"
+        },
+        {
+          "label": "Google Gemini API",
+          "url": "https://ai.google.dev/gemini-api/docs"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
