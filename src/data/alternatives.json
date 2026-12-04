@@ -10716,5 +10716,568 @@
         "Official links to try each tool"
       ]
     }
+  },
+  {
+    "slug": "tink-alternatives",
+    "title": "Tink Alternatives",
+    "description": "This page compares Tink with open banking platforms that provide account data aggregation, payment initiation, and consent management. It covers coverage, pricing models, developer experience, and fit for fintechs, merchants, and financial institutions.",
+    "category": "Finance",
+    "tags": [
+      "open banking",
+      "financial data",
+      "payment initiation",
+      "API aggregation"
+    ],
+    "details": {
+      "original": "Tink",
+      "alternatives": [
+        {
+          "name": "Plaid",
+          "description": "Plaid is an open banking data network that connects apps to bank accounts for payments, lending, identity, and fraud workflows.",
+          "pros": [
+            "Broad bank coverage across North America and Europe",
+            "Strong developer documentation and SDKs",
+            "Wide ecosystem of integrations and use cases"
+          ],
+          "cons": [
+            "Pricing can become expensive at scale",
+            "Coverage and feature depth vary by region",
+            "Enterprise sales process for larger deployments"
+          ],
+          "bestFor": "Fintechs and enterprises needing broad account connectivity across North America and Europe.",
+          "url": "https://plaid.com/?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "TrueLayer",
+          "description": "TrueLayer is a European open banking platform for account data access and payment initiation.",
+          "pros": [
+            "Strong UK and EU open banking coverage",
+            "Developer-friendly APIs and sandbox",
+            "Good support for open banking payments"
+          ],
+          "cons": [
+            "Primarily focused on European markets",
+            "Production pricing is custom and volume-based",
+            "Onboarding requires a regulated or compliant use case"
+          ],
+          "bestFor": "European fintechs and merchants that need open banking payments and account data.",
+          "url": "https://truelayer.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Yapily",
+          "description": "Yapily provides open banking infrastructure for account information and payment initiation across Europe.",
+          "pros": [
+            "Broad European bank coverage",
+            "Enterprise-grade APIs and support",
+            "Supports both account data and payment initiation"
+          ],
+          "cons": [
+            "Enterprise sales process can slow onboarding",
+            "Custom pricing may be less transparent",
+            "Less self-serve than some developer-first competitors"
+          ],
+          "bestFor": "Enterprises and fintechs building open banking products in European markets.",
+          "url": "https://www.yapily.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Salt Edge",
+          "description": "Salt Edge is an open banking and data aggregation platform with global coverage and compliance-focused tools.",
+          "pros": [
+            "Wide international bank coverage",
+            "Consent management and compliance features",
+            "White-label and enterprise deployment options"
+          ],
+          "cons": [
+            "Pricing is custom and can be complex",
+            "Implementation may require more technical effort",
+            "Less brand recognition than some larger competitors"
+          ],
+          "bestFor": "Banks and fintechs needing aggregation and compliance tools across multiple regions.",
+          "url": "https://www.saltedge.com/?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Fintechs, merchants, and financial institutions that need open banking account data or payment initiation as an alternative to Tink.",
+      "pricing": "Free sandbox to custom enterprise pricing; production plans typically range from about €100/month for low-volume access to €5,000+/month for high-volume or enterprise deployments.",
+      "features": [
+        "Account information aggregation",
+        "Payment initiation services",
+        "Consent management and re-authentication",
+        "Transaction categorization and enrichment",
+        "Webhooks and API sandbox"
+      ]
+    }
+  },
+  {
+    "slug": "amazon-web-services-alternatives",
+    "title": "Amazon Web Services Alternatives",
+    "description": "This page compares Amazon Web Services storage alternatives for teams that need object storage, backups, media storage, or S3-compatible cloud storage. It covers major cloud providers and specialized storage services with different pricing, egress, and deployment models.",
+    "category": "Storage",
+    "tags": ["Cloud Storage", "Object Storage", "S3-Compatible"],
+    "details": {
+      "original": "Amazon Web Services",
+      "alternatives": [
+        {
+          "name": "Microsoft Azure Blob Storage",
+          "description": "Azure Blob Storage is Microsoft's massively scalable object storage service for unstructured data in the Azure cloud.",
+          "pros": [
+            "Deep integration with the Microsoft Azure ecosystem",
+            "Strong enterprise security, compliance, and identity controls",
+            "Multiple access tiers for hot, cool, cold, and archive data"
+          ],
+          "cons": [
+            "Pricing can be complex across tiers, requests, and egress",
+            "Data egress and operations costs can grow unpredictably",
+            "Best value and features are tied to the Azure ecosystem"
+          ],
+          "bestFor": "Enterprises already using Microsoft Azure that need scalable object storage.",
+          "url": "https://azure.microsoft.com/en-us/products/storage/blobs?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Google Cloud Storage",
+          "description": "Google Cloud Storage is a unified object storage service for companies and developers on Google Cloud.",
+          "pros": [
+            "Strong global network and reliability",
+            "Multiple storage classes for different access patterns",
+            "Good integration with Google Cloud analytics and data services"
+          ],
+          "cons": [
+            "Egress pricing can be costly for multi-cloud or public workloads",
+            "IAM and billing can be complex for small teams",
+            "Not as universally S3-compatible as AWS-native tooling expects"
+          ],
+          "bestFor": "Data and analytics teams already building on Google Cloud.",
+          "url": "https://cloud.google.com/storage?ref=flowmatrix"
+        },
+        {
+          "name": "Backblaze B2 Cloud Storage",
+          "description": "Backblaze B2 is a low-cost object storage service focused on backups, archives, and S3-compatible application storage.",
+          "pros": [
+            "Very competitive storage pricing",
+            "S3-compatible API with straightforward setup",
+            "Free egress allowance through supported partner integrations"
+          ],
+          "cons": [
+            "Fewer regions and enterprise features than major hyperscalers",
+            "Advanced cloud-native integrations are limited",
+            "Egress beyond allowance and partner rules can add costs"
+          ],
+          "bestFor": "Budget-conscious teams storing backups, archives, and media.",
+          "url": "https://www.backblaze.com/cloud-storage?ref=flowmatrix"
+        },
+        {
+          "name": "Cloudflare R2",
+          "description": "Cloudflare R2 is an S3-compatible object storage service designed to avoid egress fees.",
+          "pros": [
+            "Zero egress fees for standard data retrieval",
+            "S3-compatible API for easier migration",
+            "Strong integration with Cloudflare CDN and Workers"
+          ],
+          "cons": [
+            "Fewer storage classes and lifecycle options than mature hyperscalers",
+            "Not fully feature-equivalent to every AWS S3 API",
+            "Best value depends on using the Cloudflare ecosystem"
+          ],
+          "bestFor": "Teams with egress-heavy workloads such as media delivery and web apps.",
+          "url": "https://www.cloudflare.com/developer-platform/r2/?ref=flowmatrix"
+        },
+        {
+          "name": "Wasabi",
+          "description": "Wasabi provides hot cloud object storage with predictable pricing and no egress fees.",
+          "pros": [
+            "No egress fees for typical access patterns",
+            "Simple, predictable storage pricing",
+            "S3-compatible API for common application use"
+          ],
+          "cons": [
+            "Minimum storage duration and retention policies can affect costs",
+            "Fewer regions than AWS, Azure, or Google Cloud",
+            "Less suitable for workloads needing many storage tiers"
+          ],
+          "bestFor": "Businesses needing predictable hot storage for backups and archives.",
+          "url": "https://wasabi.com/cloud-storage/?ref=flowmatrix"
+        },
+        {
+          "name": "DigitalOcean Spaces",
+          "description": "DigitalOcean Spaces is S3-compatible object storage with simple pricing and built-in CDN support.",
+          "pros": [
+            "Simple pricing and easy setup for developers",
+            "S3-compatible API and built-in CDN option",
+            "Good fit for small and mid-sized applications"
+          ],
+          "cons": [
+            "Fewer regions and advanced storage features",
+            "Less enterprise governance and compliance tooling",
+            "Can become less cost-effective at very large scale"
+          ],
+          "bestFor": "Developers and small teams that want simple object storage with CDN.",
+          "url": "https://www.digitalocean.com/products/spaces?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Teams looking for S3-compatible or lower-cost cloud object storage for backups, media, analytics, and application data.",
+      "pricing": "Free tiers available; paid object storage typically ranges from about $0.005 to $0.024 per GB/month, plus egress and request fees.",
+      "features": [
+        "S3-compatible object storage APIs",
+        "Hot, cool, archive, and lifecycle storage tiers",
+        "Server-side encryption and access controls",
+        "Global replication and CDN integration",
+        "Usage-based pricing with free tiers"
+      ]
+    }
+  },
+  {
+    "slug": "contentful-alternatives",
+    "title": "Contentful Alternatives",
+    "description": "This page compares Contentful alternatives for teams that need a headless CMS with APIs, visual editing, localization, and workflow controls. It covers open-source, self-hosted, and SaaS options with different pricing and editorial experiences. Use it to shortlist a CMS that fits your stack, team size, and content operations.",
+    "category": "Backend",
+    "tags": ["headless CMS", "content management", "API-first"],
+    "details": {
+      "original": "Contentful",
+      "alternatives": [
+        {
+          "name": "Strapi",
+          "description": "Open-source headless CMS with customizable content types, REST and GraphQL APIs, and self-hosting options.",
+          "pros": [
+            "Open-source core with self-hosting control",
+            "Customizable admin panel and content model",
+            "Strong developer ecosystem and plugin support"
+          ],
+          "cons": [
+            "Self-hosted deployments require DevOps effort",
+            "Advanced enterprise features are paid"
+          ],
+          "bestFor": "Development teams that want an open-source, self-hosted headless CMS with full control.",
+          "url": "https://strapi.io?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Sanity",
+          "description": "Content platform with a customizable Studio, real-time collaboration, and structured content APIs.",
+          "pros": [
+            "Highly customizable editing Studio",
+            "Real-time collaboration and live preview",
+            "Flexible content modeling with GROQ queries"
+          ],
+          "cons": [
+            "Requires developer setup for Studio customization",
+            "Usage-based pricing can scale with API and bandwidth needs"
+          ],
+          "bestFor": "Product and engineering teams needing a flexible, developer-first content platform.",
+          "url": "https://www.sanity.io?ref=flowmatrix"
+        },
+        {
+          "name": "Prismic",
+          "description": "Headless CMS focused on visual page building, reusable slices, and editor-friendly publishing workflows.",
+          "pros": [
+            "Visual slice-based page builder",
+            "Good editorial experience and previews",
+            "Supports multiple languages and integrations"
+          ],
+          "cons": [
+            "Less flexible for highly custom content models than code-first CMSs",
+            "Advanced features require higher-tier plans"
+          ],
+          "bestFor": "Marketing and content teams that want visual editing with a headless CMS.",
+          "url": "https://prismic.io?ref=flowmatrix"
+        },
+        {
+          "name": "Storyblok",
+          "description": "Headless CMS with a visual editor, component-based content blocks, and omnichannel content delivery.",
+          "pros": [
+            "Visual editor for component-based pages",
+            "Strong localization and workflow features",
+            "Works with popular frontend frameworks"
+          ],
+          "cons": [
+            "Pricing grows with seats and usage",
+            "Complex setups may need developer support"
+          ],
+          "bestFor": "Teams that need visual editing and structured content for multi-channel sites.",
+          "url": "https://www.storyblok.com?ref=flowmatrix"
+        },
+        {
+          "name": "Hygraph",
+          "description": "GraphQL-native headless CMS with content federation, localization, and workflow capabilities.",
+          "pros": [
+            "GraphQL-first API and schema modeling",
+            "Content federation for external data sources",
+            "Granular roles and localization support"
+          ],
+          "cons": [
+            "GraphQL knowledge is helpful for setup",
+            "Higher-tier plans needed for advanced governance"
+          ],
+          "bestFor": "Engineering-led teams building GraphQL-driven content APIs.",
+          "url": "https://hygraph.com?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Teams evaluating Contentful alternatives for API-first content management across web, mobile, and omnichannel experiences.",
+      "pricing": "Free to $299+/month for standard plans; enterprise plans are custom.",
+      "features": [
+        "Headless content APIs with REST or GraphQL",
+        "Visual editing and content preview",
+        "Localization and content workflows",
+        "Role-based access control",
+        "Webhooks and third-party integrations"
+      ]
+    }
+  },
+  {
+    "slug": "make-alternatives",
+    "title": "Make Alternatives",
+    "description": "This page compares the leading alternatives to Make (formerly Integromat), the visual workflow automation platform. It covers no-code and low-code integration tools that connect apps, automate multi-step processes, and handle triggers, logic, and data transformation. Each option is evaluated on pricing, integration depth, ease of use, and who it fits best.",
+    "category": "Productivity",
+    "tags": [
+      "workflow automation",
+      "no-code integration",
+      "iPaaS",
+      "productivity",
+      "app connectors"
+    ],
+    "details": {
+      "original": "Make",
+      "alternatives": [
+        {
+          "name": "Zapier",
+          "description": "The most widely adopted no-code automation platform, connecting thousands of apps through simple trigger-and-action Zaps and multi-step workflows.",
+          "pros": [
+            "Largest integration library on the market with 7,000+ apps",
+            "Very easy onboarding with guided setup and templates",
+            "Reliable infrastructure with strong uptime and monitoring"
+          ],
+          "cons": [
+            "Task-based pricing becomes expensive at high volume",
+            "Advanced logic and paths are limited on lower tiers",
+            "Complex multi-branch workflows get harder to maintain than in Make"
+          ],
+          "bestFor": "Non-technical teams and small businesses that want the broadest app coverage with minimal setup effort.",
+          "url": "https://zapier.com?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "n8n",
+          "description": "A source-available workflow automation tool that can be self-hosted or used in the cloud, with a node-based editor and support for custom code.",
+          "pros": [
+            "Self-hostable with no per-task execution fees",
+            "JavaScript code nodes allow fully custom logic",
+            "Strong support for AI, LLM, and API-heavy workflows"
+          ],
+          "cons": [
+            "Self-hosting requires DevOps knowledge and maintenance",
+            "Smaller connector library than Zapier or Make",
+            "Cloud plans are priced per execution, which can add up"
+          ],
+          "bestFor": "Technical teams and developers who want control, self-hosting, and code-level customization.",
+          "url": "https://n8n.io?ref=flowmatrix"
+        },
+        {
+          "name": "Pipedream",
+          "description": "A developer-first automation platform that combines a visual workflow builder with full Node.js, Python, and Go code steps and built-in authentication.",
+          "pros": [
+            "Generous free tier and pay-as-you-go pricing",
+            "Full code steps with npm and PyPI package support",
+            "Event-driven triggers including HTTP, schedules, and app events"
+          ],
+          "cons": [
+            "Steeper learning curve for non-developers",
+            "Visual builder is less polished than Make's canvas",
+            "Debugging complex workflows requires coding familiarity"
+          ],
+          "bestFor": "Developers and technical founders who need programmable automation with API-level control.",
+          "url": "https://pipedream.com?ref=flowmatrix"
+        },
+        {
+          "name": "Microsoft Power Automate",
+          "description": "Microsoft's automation platform for building flows across Microsoft 365, Dynamics, and hundreds of third-party services, including desktop RPA.",
+          "pros": [
+            "Included with many Microsoft 365 business subscriptions",
+            "Deep native integration with Office, Teams, SharePoint, and Dynamics",
+            "Desktop flows and RPA for legacy and on-premise systems"
+          ],
+          "cons": [
+            "Best value only if you already live in the Microsoft ecosystem",
+            "Licensing tiers and premium connectors are confusing",
+            "Interface and error messages can be harder to navigate"
+          ],
+          "bestFor": "Organizations standardized on Microsoft 365 that need Office-centric automation and RPA.",
+          "url": "https://powerautomate.microsoft.com?ref=flowmatrix"
+        },
+        {
+          "name": "Activepieces",
+          "description": "An open-source, AI-friendly automation platform with a visual builder, self-hosting option, and flat-rate pricing for unlimited tasks.",
+          "pros": [
+            "Open-source and self-hostable with no task limits",
+            "Flat pricing rather than per-execution billing",
+            "Built-in AI steps and a growing piece (connector) library"
+          ],
+          "cons": [
+            "Smaller connector ecosystem than established competitors",
+            "Younger product with fewer enterprise governance features",
+            "Some advanced logic requires custom code pieces"
+          ],
+          "bestFor": "Cost-conscious teams and self-hosters who want an open-source Make-style builder with predictable pricing.",
+          "url": "https://www.activepieces.com?ref=flowmatrix"
+        },
+        {
+          "name": "Workato",
+          "description": "An enterprise iPaaS platform for building complex integrations and automations across business systems with strong governance and reusable recipes.",
+          "pros": [
+            "Enterprise-grade security, governance, and audit controls",
+            "Powerful connectors for ERP, CRM, and HR systems",
+            "Reusable recipes and low-code connectors for scaling teams"
+          ],
+          "cons": [
+            "Expensive, sales-led pricing that is out of reach for small teams",
+            "Overkill for simple two-app automations",
+            "Implementation typically requires dedicated integration specialists"
+          ],
+          "bestFor": "Mid-market and enterprise IT teams running mission-critical integrations across many business systems.",
+          "url": "https://www.workato.com?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Teams and solo operators who want to automate repetitive work between apps and need a Make alternative that matches their budget, technical skill, and integration requirements.",
+      "pricing": "Free to $50+/user/month, with enterprise plans custom-priced.",
+      "features": [
+        "Visual drag-and-drop scenario builder with branching and conditional logic",
+        "Thousands of prebuilt app connectors and HTTP/webhook modules",
+        "Scheduled, webhook, and event-based triggers",
+        "Data transformation, formatting, and iteration between steps",
+        "Error handling, retries, and execution history logs"
+      ]
+    }
+  },
+  {
+    "slug": "mapbox-alternatives",
+    "title": "Mapbox Alternatives",
+    "description": "This page compares Mapbox alternatives for teams building maps, geocoding, routing, and location-aware applications. It covers developer-focused mapping platforms, GIS tools, and open-source libraries so you can choose based on pricing, data coverage, and customization needs.",
+    "category": "Geodata",
+    "tags": [
+      "mapping",
+      "geospatial",
+      "location APIs",
+      "vector tiles",
+      "geocoding"
+    ],
+    "details": {
+      "original": "Mapbox",
+      "alternatives": [
+        {
+          "name": "MapTiler",
+          "description": "Swiss mapping platform offering vector tiles, geocoding, and map hosting with strong OpenStreetMap support.",
+          "pros": [
+            "Generous free tier for developers",
+            "Easy vector tile hosting and custom styling",
+            "Privacy-friendly EU hosting options"
+          ],
+          "cons": [
+            "Smaller ecosystem than Google or Mapbox",
+            "Fewer advanced navigation SDK features"
+          ],
+          "bestFor": "Developers and startups needing customizable OpenStreetMap-based maps without Mapbox pricing.",
+          "url": "https://www.maptiler.com/?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Google Maps Platform",
+          "description": "Comprehensive mapping platform with maps, routes, places, and geocoding APIs.",
+          "pros": [
+            "Extensive global map and places data",
+            "Mature SDKs for web and mobile",
+            "Strong POI and business data coverage"
+          ],
+          "cons": [
+            "Complex usage-based pricing",
+            "Limited map style customization compared with Mapbox"
+          ],
+          "bestFor": "Teams needing reliable global mapping and places data with Google ecosystem integration.",
+          "url": "https://mapsplatform.google.com/?ref=flowmatrix"
+        },
+        {
+          "name": "HERE Technologies",
+          "description": "Location platform offering maps, routing, traffic, and location services for automotive and enterprise use cases.",
+          "pros": [
+            "Automotive-grade map data",
+            "Advanced routing and real-time traffic capabilities",
+            "Strong offline and embedded map support"
+          ],
+          "cons": [
+            "Enterprise-focused pricing can be opaque",
+            "Steeper onboarding for small developer teams"
+          ],
+          "bestFor": "Automotive, logistics, and enterprise apps needing high-accuracy routing and traffic data.",
+          "url": "https://www.here.com/?ref=flowmatrix"
+        },
+        {
+          "name": "TomTom",
+          "description": "Mapping and location technology provider with APIs for maps, routing, traffic, and navigation.",
+          "pros": [
+            "Strong navigation and traffic data",
+            "Good automotive and fleet partnerships",
+            "Offline SDKs for mobile and embedded use"
+          ],
+          "cons": [
+            "Less developer-friendly free tier",
+            "Fewer web map styling options than Mapbox"
+          ],
+          "bestFor": "Navigation, fleet, and automotive applications requiring robust routing and traffic services.",
+          "url": "https://www.tomtom.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Esri ArcGIS",
+          "description": "GIS platform with mapping, spatial analytics, and data management tools for organizations.",
+          "pros": [
+            "Deep GIS analysis and spatial modeling",
+            "Enterprise-grade data management",
+            "Extensive spatial tooling and workflows"
+          ],
+          "cons": [
+            "Expensive licensing for small teams",
+            "Complex setup for simple web maps"
+          ],
+          "bestFor": "GIS professionals and enterprises needing advanced spatial analysis and data governance.",
+          "url": "https://www.esri.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Leaflet",
+          "description": "Open-source JavaScript library for building interactive maps with tiles and layers.",
+          "pros": [
+            "Free and open source",
+            "Lightweight and easy to integrate",
+            "Large plugin ecosystem"
+          ],
+          "cons": [
+            "No built-in tile hosting or geocoding services",
+            "Requires assembling third-party data providers"
+          ],
+          "bestFor": "Developers who want a free, flexible map rendering library and will supply their own data services.",
+          "url": "https://leafletjs.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Stadia Maps",
+          "description": "Mapping platform providing vector tiles, static maps, geocoding, and routing APIs.",
+          "pros": [
+            "Simple and predictable pricing",
+            "Privacy-focused approach",
+            "Good compatibility with Mapbox and Leaflet workflows"
+          ],
+          "cons": [
+            "Smaller provider with less brand recognition",
+            "Fewer global POI datasets than major platforms"
+          ],
+          "bestFor": "Developers seeking a lightweight Mapbox alternative with straightforward pricing.",
+          "url": "https://stadiamaps.com/?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Developers, product teams, and GIS professionals looking for Mapbox alternatives for web, mobile, or enterprise mapping applications.",
+      "pricing": "Free tiers available; paid usage typically ranges from $25/month to $1,000+/month depending on map loads and API calls.",
+      "features": [
+        "Vector tile hosting and custom map styles",
+        "Geocoding and reverse geocoding APIs",
+        "Routing and directions with traffic data",
+        "Static maps and mobile SDKs",
+        "Offline maps and spatial analytics"
+      ]
+    }
   }
 ]

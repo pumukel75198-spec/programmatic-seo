@@ -29696,5 +29696,888 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "squarespace-tinkr-automation-pipeline",
+    "title": "Squarespace + Tinkr Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Squarespace with Tinkr and The Squarespace API allows developers to build and manage custom integrations with Squarespace websites and services. Tinkr API simplifies financial data aggregation and access.",
+    "category": "Developer Tools",
+    "tags": [
+      "api",
+      "squarespace",
+      "integration",
+      "financial-data",
+      "aggregation"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-04 14:36 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Squarespace API", "Tinkr API"],
+      "api_slugs": ["squarespace-api", "tinkr-api"],
+      "alternative_slugs": [],
+      "useCase": "Use the Squarespace API to automate tasks and enhance website functionality. It enables seamless integration with other services. Then The API is used to access and aggregate financial data from multiple sources. It enhances financial applications with rich data.",
+      "steps": [
+        {
+          "title": "Ingest source records from Squarespace",
+          "description": "Fetch commerce orders from Squarespace using the documented commerce orders endpoint and normalize each order into a compact record. The step handles cursor pagination, validates the response status, and converts monetary strings into floats for later aggregation.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates to Squarespace, retrieves commerce orders, and normalizes each order into a stable record with order_id, created_on, currency, order_total and customer_email for downstream enrichment. The contract is GET https://api.squarespace.com/v1/commerce/orders with Authorization: Bearer <SQUARESPACE_API_KEY> and Accept: application/json; the request has no body, and the response body contains an orders array plus a pagination object with nextPageCursor. The implementation follows cursor pagination until nextPageCursor is empty, treats missing orders as an empty list, converts grandTotal.value from string to float with a guarded fallback, and raises on non-200 status so authentication or quota failures are visible immediately. Squarespace may return 429 during bursts, so the caller should retry with backoff rather than silently dropping records.",
+          "code_snippet": "import json\nimport os\nimport urllib.parse\nimport urllib.request\n\nSQUARESPACE_BASE = 'https://api.squarespace.com/v1'\nSQUARESPACE_ORDERS_PATH = '/commerce/orders'\n\ndef fetch_squarespace_orders():\n    token = os.environ.get('SQUARESPACE_API_KEY', '')\n    if not token:\n        raise RuntimeError('SQUARESPACE_API_KEY is not set')\n    orders = []\n    cursor = ''\n    while True:\n        params = {'limit': '100'}\n        if cursor:\n            params['cursor'] = cursor\n        query = urllib.parse.urlencode(params)\n        url = SQUARESPACE_BASE + SQUARESPACE_ORDERS_PATH + '?' + query\n        request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status != 200:\n                raise RuntimeError('Squarespace request failed with status ' + str(response.status))\n            payload = json.loads(response.read().decode('utf-8'))\n        page_orders = payload.get('orders') or []\n        for order in page_orders:\n            grand_total = order.get('grandTotal') or {}\n            total = grand_total.get('value', 0)\n            try:\n                total_value = float(total)\n            except (TypeError, ValueError):\n                total_value = 0.0\n            orders.append({\n                'order_id': order.get('id', ''),\n                'created_on': order.get('createdOn', ''),\n                'currency': grand_total.get('currency', 'USD'),\n                'order_total': total_value,\n                'customer_email': order.get('customerEmail', '')\n            })\n        pagination = payload.get('pagination') or {}\n        cursor = pagination.get('nextPageCursor', '')\n        if not cursor:\n            break\n    return orders\n\nsquarespace_orders = fetch_squarespace_orders()",
+          "mock_response": {
+            "orders": [
+              {
+                "id": "ord_1001",
+                "createdOn": "2026-12-01T10:15:00Z",
+                "grandTotal": {
+                  "value": "149.90",
+                  "currency": "USD"
+                },
+                "customerEmail": "alex@example.com"
+              },
+              {
+                "id": "ord_1002",
+                "createdOn": "2026-12-02T14:40:00Z",
+                "grandTotal": {
+                  "value": "89.50",
+                  "currency": "EUR"
+                },
+                "customerEmail": "maria@example.com"
+              }
+            ],
+            "pagination": {
+              "nextPageCursor": ""
+            }
+          },
+          "actions": [
+            "Set SQUARESPACE_API_KEY in the environment before running the script.",
+            "Call GET https://api.squarespace.com/v1/commerce/orders with Bearer authentication and Accept: application/json.",
+            "Follow nextPageCursor until the pagination object returns an empty cursor.",
+            "Normalize each order into order_id, created_on, currency, order_total and customer_email.",
+            "Raise a clear error when the response status is not 200."
+          ],
+          "commands": [
+            {
+              "label": "Run the ingestion step",
+              "language": "bash",
+              "code": "python -c 'import workflow; print(len(workflow.squarespace_orders))'"
+            }
+          ],
+          "config": [
+            {
+              "key": "SQUARESPACE_API_KEY",
+              "value": "<set-in-environment>",
+              "description": "Bearer token used to authenticate to the Squarespace commerce orders endpoint."
+            },
+            {
+              "key": "SQUARESPACE_BASE",
+              "value": "https://api.squarespace.com/v1",
+              "description": "Base URL for the Squarespace API."
+            },
+            {
+              "key": "SQUARESPACE_ORDERS_PATH",
+              "value": "/commerce/orders",
+              "description": "Resource path for commerce order ingestion."
+            }
+          ],
+          "tools": ["Squarespace API"],
+          "checklist": [
+            "SQUARESPACE_API_KEY is present in the environment.",
+            "The request returns HTTP 200 and a response body with an orders array.",
+            "squarespace_orders contains only normalized records with float order_total values."
+          ],
+          "expectedResult": "A normalized list of Squarespace orders is available in squarespace_orders for enrichment.",
+          "links": [
+            {
+              "label": "Squarespace API Documentation",
+              "url": "https://developers.squarespace.com"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Tinkr",
+          "description": "Fetch financial accounts from Tinkr and enrich each Squarespace order with the available balance for its currency. The step normalizes account balances, aggregates them by currency, and computes a guarded coverage ratio for every order.",
+          "technical_explanation": "This step is the enrichment boundary: it consumes the normalized squarespace_orders list, fetches financial accounts from Tinkr, and attaches a currency-level available balance and coverage ratio to every order. The contract is GET https://api.tink.com/v1/accounts with Authorization: Bearer <TINK_API_KEY> and Accept: application/json; the request has no body, and the response body contains an accounts array with id, name, balance.amount and balance.currencyCode plus an optional nextPageToken. The code follows pageToken pagination, converts balance.amount to float with a guarded fallback, aggregates balances by currency, and avoids division by zero when order_total is zero; empty account arrays produce zero balances rather than a failure. Tinkr may return 429 during bursts, so the caller should retry with backoff and keep pageSize conservative.",
+          "code_snippet": "import json\nimport os\nimport urllib.parse\nimport urllib.request\n\nTINK_BASE = 'https://api.tink.com/v1'\nTINK_ACCOUNTS_PATH = '/accounts'\n\ndef fetch_tinkr_accounts():\n    token = os.environ.get('TINK_API_KEY', '')\n    if not token:\n        raise RuntimeError('TINK_API_KEY is not set')\n    accounts = []\n    page_token = ''\n    while True:\n        params = {'pageSize': '100'}\n        if page_token:\n            params['pageToken'] = page_token\n        query = urllib.parse.urlencode(params)\n        url = TINK_BASE + TINK_ACCOUNTS_PATH + '?' + query\n        request = urllib.request.Request(url, headers={'Authorization': 'Bearer ' + token, 'Accept': 'application/json'})\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status != 200:\n                raise RuntimeError('Tinkr request failed with status ' + str(response.status))\n            payload = json.loads(response.read().decode('utf-8'))\n        for account in payload.get('accounts') or []:\n            balance = account.get('balance') or {}\n            amount = balance.get('amount', 0)\n            try:\n                balance_value = float(amount)\n            except (TypeError, ValueError):\n                balance_value = 0.0\n            accounts.append({\n                'account_id': account.get('id', ''),\n                'account_name': account.get('name', ''),\n                'currency': balance.get('currencyCode', 'USD'),\n                'balance': balance_value\n            })\n        page_token = payload.get('nextPageToken', '')\n        if not page_token:\n            break\n    return accounts\n\ndef enrich_records(orders, accounts):\n    balances_by_currency = {}\n    for account in accounts:\n        currency = account.get('currency', 'USD')\n        balances_by_currency[currency] = balances_by_currency.get(currency, 0.0) + account.get('balance', 0.0)\n    enriched = []\n    for order in orders:\n        currency = order.get('currency', 'USD')\n        order_total = order.get('order_total', 0.0)\n        available_balance = balances_by_currency.get(currency, 0.0)\n        coverage_ratio = 0.0\n        if order_total > 0:\n            coverage_ratio = available_balance / order_total\n        enriched.append({\n            'order_id': order.get('order_id', ''),\n            'created_on': order.get('created_on', ''),\n            'currency': currency,\n            'order_total': order_total,\n            'customer_email': order.get('customer_email', ''),\n            'tinkr_balance': available_balance,\n            'coverage_ratio': coverage_ratio\n        })\n    return enriched\n\ntinkr_accounts = fetch_tinkr_accounts()\nenriched_records = enrich_records(squarespace_orders, tinkr_accounts)",
+          "mock_response": {
+            "accounts": [
+              {
+                "id": "acc_9001",
+                "name": "Operating USD",
+                "balance": {
+                  "amount": "2500.00",
+                  "currencyCode": "USD"
+                }
+              },
+              {
+                "id": "acc_9002",
+                "name": "Operating EUR",
+                "balance": {
+                  "amount": "1200.00",
+                  "currencyCode": "EUR"
+                }
+              }
+            ],
+            "nextPageToken": ""
+          },
+          "actions": [
+            "Set TINK_API_KEY in the environment before running the script.",
+            "Call GET https://api.tink.com/v1/accounts with Bearer authentication and Accept: application/json.",
+            "Follow nextPageToken until it is empty.",
+            "Aggregate account balances by currency and attach tinkr_balance and coverage_ratio to each order.",
+            "Guard coverage_ratio against zero order totals."
+          ],
+          "commands": [
+            {
+              "label": "Run the enrichment step",
+              "language": "bash",
+              "code": "python -c 'import workflow; print(len(workflow.enriched_records))'"
+            }
+          ],
+          "config": [
+            {
+              "key": "TINK_API_KEY",
+              "value": "<set-in-environment>",
+              "description": "Bearer token used to authenticate to the Tinkr accounts endpoint."
+            },
+            {
+              "key": "TINK_BASE",
+              "value": "https://api.tink.com/v1",
+              "description": "Base URL for the Tinkr API."
+            },
+            {
+              "key": "TINK_ACCOUNTS_PATH",
+              "value": "/accounts",
+              "description": "Resource path for financial account retrieval."
+            }
+          ],
+          "tools": ["Tinkr API"],
+          "checklist": [
+            "TINK_API_KEY is present in the environment.",
+            "tinkr_accounts contains normalized account records with float balance values.",
+            "enriched_records contains one record per Squarespace order and no division-by-zero errors."
+          ],
+          "expectedResult": "A list of enriched order records with Tinkr balance coverage is available in enriched_records.",
+          "links": [
+            {
+              "label": "Tinkr API Documentation",
+              "url": "https://docs.tink.com"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Validate the enriched records, aggregate operational totals, and persist the final summary to a local file. The step is pure Python and produces a stable, reviewable output for the pipeline.",
+          "technical_explanation": "This step is the persistence boundary: it consumes enriched_records from step 2, validates required keys and numeric types, aggregates totals and currencies, and writes a deterministic summary file for operational review. There is no remote call in this step; the contract is a pure Python function that rejects malformed records, computes total_orders, total_order_value, total_tinkr_balance, average_order_value and currencies, and persists the result to SUMMARY_PATH with json.dump. Edge cases include an empty record list, non-dict records, missing keys, non-numeric values and a zero order count; all are handled without exceptions, and the output is sorted and indented for stable diffs.",
+          "code_snippet": "import json\nimport os\n\nSUMMARY_PATH = os.environ.get('SUMMARY_PATH', 'summary.json')\n\ndef build_and_persist_summary(records):\n    required_keys = {'order_id', 'currency', 'order_total', 'tinkr_balance', 'coverage_ratio'}\n    valid_records = []\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        if not required_keys.issubset(record.keys()):\n            continue\n        try:\n            order_total = float(record.get('order_total', 0.0))\n            tinkr_balance = float(record.get('tinkr_balance', 0.0))\n            coverage_ratio = float(record.get('coverage_ratio', 0.0))\n        except (TypeError, ValueError):\n            continue\n        valid_records.append({\n            'order_id': record.get('order_id', ''),\n            'currency': record.get('currency', 'USD'),\n            'order_total': order_total,\n            'tinkr_balance': tinkr_balance,\n            'coverage_ratio': coverage_ratio\n        })\n    total_orders = len(valid_records)\n    total_order_value = sum(record.get('order_total', 0.0) for record in valid_records)\n    total_tinkr_balance = sum(record.get('tinkr_balance', 0.0) for record in valid_records)\n    average_order_value = 0.0\n    if total_orders > 0:\n        average_order_value = total_order_value / total_orders\n    currencies = sorted({record.get('currency', 'USD') for record in valid_records})\n    summary = {\n        'total_orders': total_orders,\n        'total_order_value': round(total_order_value, 2),\n        'total_tinkr_balance': round(total_tinkr_balance, 2),\n        'average_order_value': round(average_order_value, 2),\n        'currencies': currencies,\n        'valid_records': valid_records\n    }\n    with open(SUMMARY_PATH, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\nsummary = build_and_persist_summary(enriched_records)",
+          "mock_response": {
+            "total_orders": 2,
+            "total_order_value": 239.4,
+            "total_tinkr_balance": 3700.0,
+            "average_order_value": 119.7,
+            "currencies": ["EUR", "USD"],
+            "valid_records": [
+              {
+                "order_id": "ord_1001",
+                "currency": "USD",
+                "order_total": 149.9,
+                "tinkr_balance": 2500.0,
+                "coverage_ratio": 16.67778519012675
+              },
+              {
+                "order_id": "ord_1002",
+                "currency": "EUR",
+                "order_total": 89.5,
+                "tinkr_balance": 1200.0,
+                "coverage_ratio": 13.40782122905028
+              }
+            ]
+          },
+          "actions": [
+            "Validate that every record is a dictionary with the required keys.",
+            "Convert order_total, tinkr_balance and coverage_ratio to floats with guarded fallbacks.",
+            "Aggregate total_orders, total_order_value, total_tinkr_balance, average_order_value and currencies.",
+            "Write the summary to SUMMARY_PATH using json.dump with sorted keys and indentation."
+          ],
+          "commands": [
+            {
+              "label": "Run the persistence step",
+              "language": "bash",
+              "code": "python -c 'import workflow; print(workflow.summary)'"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Local file path where the final operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists at SUMMARY_PATH.",
+            "The summary contains total_orders, total_order_value, total_tinkr_balance, average_order_value and currencies.",
+            "Malformed records are skipped without raising exceptions."
+          ],
+          "expectedResult": "A validated operational summary is persisted to summary.json and returned in summary.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Squarespace API account with API credentials (documentation: developers.squarespace.com)",
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Squarespace API account with API credentials (documentation: developers.squarespace.com)",
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "A credential scheme where the caller sends a signed token in the Authorization header so the service can verify identity without a session cookie."
+        },
+        {
+          "term": "Cursor-Based Pagination",
+          "definition": "A pagination strategy that returns an opaque cursor for the next page, which is more stable than offset pagination when records change during traversal."
+        },
+        {
+          "term": "Idempotent Persistence",
+          "definition": "A write pattern that produces the same stored result when the same input is processed more than once, which prevents duplicate summaries after retries."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer after a 429 response so the caller does not exhaust the service quota."
+        },
+        {
+          "term": "Schema Validation",
+          "definition": "A defensive check that required fields exist and have the expected types before aggregation or persistence."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Squarespace returns 401 Unauthorized.",
+          "solution": "Verify that SQUARESPACE_API_KEY is set in the environment and that the Authorization header uses the exact Bearer prefix with no trailing whitespace."
+        },
+        {
+          "problem": "Tinkr returns 429 Too Many Requests.",
+          "solution": "Reduce pageSize, add exponential backoff around the urllib.request.urlopen call, and rerun after the Retry-After interval."
+        },
+        {
+          "problem": "summary.json is empty or missing.",
+          "solution": "Check that SUMMARY_PATH points to a writable directory and that enriched_records is not empty; the script writes the file only after validation completes."
+        },
+        {
+          "problem": "Coverage ratios are unexpectedly zero.",
+          "solution": "Confirm that Tinkr account currencyCode values match Squarespace grandTotal.currency values and that order_total is greater than zero."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Squarespace API",
+          "url": "https://developers.squarespace.com"
+        },
+        {
+          "label": "Tinkr API",
+          "url": "https://docs.tink.com"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "tinkr-github-copilot-automation-pipeline",
+    "title": "Tinkr + GitHub Copilot Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Tinkr with GitHub Copilot and Tinkr API simplifies financial data aggregation and access. GitHub Copilot helps developers by providing AI-powered code suggestions in real-time.",
+    "category": "Finance",
+    "tags": [
+      "financial-data",
+      "api",
+      "aggregation",
+      "ai",
+      "coding",
+      "automation",
+      "developer-tools",
+      "productivity"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-04 14:38 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Tinkr API", "GitHub Copilot API"],
+      "api_slugs": ["tinkr-api", "github-copilot-api"],
+      "alternative_slugs": ["tink-alternatives", "make-alternatives"],
+      "useCase": "The API is used to access and aggregate financial data from multiple sources. It enhances financial applications with rich data. Then The API is used to enhance coding efficiency by providing intelligent code suggestions. It is designed for developers seeking to streamline their workflow.",
+      "steps": [
+        {
+          "title": "Ingest source records from Tinkr",
+          "description": "Authenticate to the Tinkr API and retrieve account records from the accounts resource. Normalize each record into a stable dictionary with account_id, name, currency, balance and type. Validate the response shape and store the normalized list in tinkr_accounts for the enrichment stage.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates to Tinkr, retrieves account records, and normalizes them into a stable list of dictionaries that every later stage consumes. The contract is GET https://api.tink.com/v1/accounts with Authorization: Bearer <TINKR_API_KEY>, Accept: application/json, and optional pageSize/pageToken query parameters; the response is a JSON object with an accounts array and an optional nextPageToken. Edge cases include 401/403 authentication failures, 429 rate limiting, empty accounts arrays, missing currencyCode or balance fields, and numeric balance values delivered as strings, so the code uses .get defaults and float conversion with a fallback.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nTINKR_BASE_URL = 'https://api.tink.com/v1'\n\ndef fetch_tinkr_accounts(page_size=50):\n    token = os.environ.get('TINKR_API_KEY')\n    if not token:\n        raise RuntimeError('TINKR_API_KEY is not set')\n    query = urllib.parse.urlencode({'pageSize': page_size})\n    url = f'{TINKR_BASE_URL}/accounts?{query}'\n    headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        if response.status != 200:\n            raise RuntimeError(f'Tinkr API returned status {response.status}')\n        payload = json.loads(response.read().decode('utf-8'))\n    accounts = payload.get('accounts', [])\n    normalized = []\n    for account in accounts:\n        raw_balance = account.get('balance', 0.0)\n        try:\n            balance = float(raw_balance)\n        except (TypeError, ValueError):\n            balance = 0.0\n        record = {\n            'account_id': account.get('id', ''),\n            'name': account.get('name', ''),\n            'currency': account.get('currencyCode', ''),\n            'balance': balance,\n            'type': account.get('type', 'UNKNOWN'),\n        }\n        normalized.append(record)\n    return normalized\n\ntinkr_accounts = fetch_tinkr_accounts()",
+          "mock_response": "{\n  \"accounts\": [\n    {\"id\": \"acc_001\", \"name\": \"Operating Account\", \"currencyCode\": \"EUR\", \"balance\": \"12500.50\", \"type\": \"CHECKING\"},\n    {\"id\": \"acc_002\", \"name\": \"Reserve Account\", \"currencyCode\": \"EUR\", \"balance\": \"8400.00\", \"type\": \"SAVINGS\"}\n  ],\n  \"nextPageToken\": null\n}",
+          "actions": [
+            "Set TINKR_API_KEY in the .env file and load it through os.environ.get.",
+            "Call GET https://api.tink.com/v1/accounts with pageSize and Accept: application/json.",
+            "Normalize each account into account_id, name, currency, balance and type.",
+            "Store the normalized list in the module-level variable tinkr_accounts."
+          ],
+          "commands": [
+            {
+              "label": "Run ingestion",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "TINKR_API_KEY",
+              "value": "<set in .env>",
+              "description": "Bearer token used in the Authorization header for Tinkr API requests."
+            },
+            {
+              "key": "TINKR_BASE_URL",
+              "value": "https://api.tink.com/v1",
+              "description": "Base URL for the Tinkr API account resource."
+            },
+            {
+              "key": "PAGE_SIZE",
+              "value": "50",
+              "description": "Number of account records requested per Tinkr API page."
+            }
+          ],
+          "tools": ["Tinkr API"],
+          "checklist": [
+            "TINKR_API_KEY is present in the environment and not logged.",
+            "GET https://api.tink.com/v1/accounts returns HTTP 200 with an accounts array.",
+            "tinkr_accounts contains normalized dictionaries with account_id, balance, currency and type."
+          ],
+          "expectedResult": "A normalized list of Tinkr account records is stored in tinkr_accounts for the enrichment stage.",
+          "links": [
+            {
+              "label": "Tinkr API Documentation",
+              "url": "https://docs.tink.com"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with GitHub Copilot",
+          "description": "Consume tinkr_accounts from step 1 and call the GitHub Copilot usage endpoint. Aggregate daily usage metrics into a deterministic summary and attach it to every account record. Store the enriched list in enriched_accounts for final aggregation.",
+          "technical_explanation": "This step is the enrichment boundary: it consumes tinkr_accounts from step 1, calls the GitHub Copilot usage endpoint, and attaches a deterministic Copilot usage summary to every account record. The contract is GET https://api.github.com/copilot/v1/usage with Authorization: Bearer <GITHUB_COPILOT_TOKEN>, Accept: application/vnd.github+json, X-GitHub-Api-Version: 2022-11-28, and query parameters org and per_page; the response is a JSON object with a usage array of daily metrics and an optional next_cursor. Edge cases include 401/403 token or organization permission failures, 404 for an unknown organization, 429 rate limiting, empty usage arrays, missing metric fields, and zero total_suggestions, so the code uses .get defaults and guards the acceptance-rate division.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nGITHUB_COPILOT_BASE_URL = 'https://api.github.com/copilot/v1'\n\ndef enrich_with_copilot(accounts):\n    token = os.environ.get('GITHUB_COPILOT_TOKEN')\n    org = os.environ.get('GITHUB_ORG')\n    if not token or not org:\n        raise RuntimeError('GITHUB_COPILOT_TOKEN and GITHUB_ORG must be set')\n    query = urllib.parse.urlencode({'org': org, 'per_page': 100})\n    url = f'{GITHUB_COPILOT_BASE_URL}/usage?{query}'\n    headers = {\n        'Authorization': f'Bearer {token}',\n        'Accept': 'application/vnd.github+json',\n        'X-GitHub-Api-Version': '2022-11-28',\n    }\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        if response.status != 200:\n            raise RuntimeError(f'GitHub Copilot API returned status {response.status}')\n        payload = json.loads(response.read().decode('utf-8'))\n    usage_rows = payload.get('usage', [])\n    total_suggestions = 0\n    total_acceptances = 0\n    active_users = 0\n    for row in usage_rows:\n        total_suggestions += int(row.get('total_suggestions', 0) or 0)\n        total_acceptances += int(row.get('total_acceptances', 0) or 0)\n        active_users += int(row.get('active_users', 0) or 0)\n    if total_suggestions > 0:\n        acceptance_rate = total_acceptances / total_suggestions\n    else:\n        acceptance_rate = 0.0\n    copilot_summary = {\n        'total_suggestions': total_suggestions,\n        'total_acceptances': total_acceptances,\n        'active_users': active_users,\n        'acceptance_rate': round(acceptance_rate, 4),\n    }\n    enriched = []\n    for account in accounts:\n        record = dict(account)\n        record['copilot_usage'] = copilot_summary\n        enriched.append(record)\n    return enriched\n\nenriched_accounts = enrich_with_copilot(tinkr_accounts)",
+          "mock_response": "{\n  \"usage\": [\n    {\"date\": \"2026-12-01\", \"total_suggestions\": 1200, \"total_acceptances\": 420, \"active_users\": 12},\n    {\"date\": \"2026-12-02\", \"total_suggestions\": 980, \"total_acceptances\": 350, \"active_users\": 11}\n  ],\n  \"next_cursor\": null\n}",
+          "actions": [
+            "Set GITHUB_COPILOT_TOKEN and GITHUB_ORG in the .env file.",
+            "Call GET https://api.github.com/copilot/v1/usage with org and per_page query parameters.",
+            "Aggregate total_suggestions, total_acceptances and active_users from the usage array.",
+            "Attach the copilot_usage summary to every record in tinkr_accounts and store the result in enriched_accounts."
+          ],
+          "commands": [
+            {
+              "label": "Run enrichment",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "GITHUB_COPILOT_TOKEN",
+              "value": "<set in .env>",
+              "description": "Bearer token used in the Authorization header for GitHub Copilot API requests."
+            },
+            {
+              "key": "GITHUB_ORG",
+              "value": "<your-github-organization>",
+              "description": "Organization slug that owns the Copilot subscription and usage data."
+            },
+            {
+              "key": "GITHUB_API_VERSION",
+              "value": "2022-11-28",
+              "description": "GitHub REST API version sent in the X-GitHub-Api-Version header."
+            }
+          ],
+          "tools": ["GitHub Copilot API"],
+          "checklist": [
+            "GITHUB_COPILOT_TOKEN and GITHUB_ORG are present in the environment.",
+            "GET https://api.github.com/copilot/v1/usage returns HTTP 200 with a usage array.",
+            "enriched_accounts contains every tinkr_accounts record plus a copilot_usage dictionary."
+          ],
+          "expectedResult": "Every Tinkr account record is enriched with a deterministic GitHub Copilot usage summary in enriched_accounts.",
+          "links": [
+            {
+              "label": "GitHub Copilot API Documentation",
+              "url": "https://docs.github.com/en/copilot"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume enriched_accounts from step 2 and validate the required schema. Aggregate total balance, currency distribution and average Copilot acceptance rate. Persist the final operational summary to final_summary.json and return it as final_summary.",
+          "technical_explanation": "This step is the persistence boundary: it consumes enriched_accounts from step 2, validates the required schema, computes portfolio-level aggregates, and writes a deterministic final_summary.json file for downstream reporting. There is no external API call; the contract is a pure Python function that checks every record for account_id, balance, currency, and copilot_usage, then aggregates total balance, account count, currency distribution, and average Copilot acceptance rate. Edge cases include an empty enriched_accounts list, missing nested copilot_usage keys, non-numeric balances, and filesystem write errors, so the code uses .get defaults, explicit type checks, and a clear output path from the environment.",
+          "code_snippet": "import os\nimport json\nfrom collections import Counter\n\nOUTPUT_PATH = os.environ.get('OUTPUT_PATH', 'final_summary.json')\n\ndef aggregate_and_persist(records):\n    if not isinstance(records, list):\n        raise TypeError('records must be a list')\n    total_balance = 0.0\n    currency_counts = Counter()\n    acceptance_rates = []\n    valid_records = []\n    for record in records:\n        account_id = record.get('account_id', '')\n        if not account_id:\n            continue\n        raw_balance = record.get('balance', 0.0)\n        try:\n            balance = float(raw_balance)\n        except (TypeError, ValueError):\n            balance = 0.0\n        currency = record.get('currency', 'UNKNOWN') or 'UNKNOWN'\n        copilot_usage = record.get('copilot_usage', {})\n        acceptance_rate = copilot_usage.get('acceptance_rate', 0.0)\n        try:\n            acceptance_rate = float(acceptance_rate)\n        except (TypeError, ValueError):\n            acceptance_rate = 0.0\n        total_balance += balance\n        currency_counts[currency] += 1\n        acceptance_rates.append(acceptance_rate)\n        valid_records.append({\n            'account_id': account_id,\n            'balance': balance,\n            'currency': currency,\n            'acceptance_rate': acceptance_rate,\n        })\n    if acceptance_rates:\n        average_acceptance_rate = sum(acceptance_rates) / len(acceptance_rates)\n    else:\n        average_acceptance_rate = 0.0\n    summary = {\n        'record_count': len(valid_records),\n        'total_balance': round(total_balance, 2),\n        'currency_distribution': dict(currency_counts),\n        'average_acceptance_rate': round(average_acceptance_rate, 4),\n        'records': valid_records,\n    }\n    with open(OUTPUT_PATH, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\nfinal_summary = aggregate_and_persist(enriched_accounts)",
+          "mock_response": "{\n  \"record_count\": 2,\n  \"total_balance\": 20900.5,\n  \"currency_distribution\": {\"EUR\": 2},\n  \"average_acceptance_rate\": 0.3545,\n  \"records\": [\n    {\"account_id\": \"acc_001\", \"balance\": 12500.5, \"currency\": \"EUR\", \"acceptance_rate\": 0.3545},\n    {\"account_id\": \"acc_002\", \"balance\": 8400.0, \"currency\": \"EUR\", \"acceptance_rate\": 0.3545}\n  ]\n}",
+          "actions": [
+            "Validate that enriched_accounts is a list and that each valid record has account_id and balance.",
+            "Aggregate total_balance and currency_distribution with collections.Counter.",
+            "Compute average_acceptance_rate from the nested copilot_usage dictionaries.",
+            "Write the validated summary to OUTPUT_PATH and return it as final_summary."
+          ],
+          "commands": [
+            {
+              "label": "Run full pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect summary",
+              "language": "bash",
+              "code": "cat final_summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "OUTPUT_PATH",
+              "value": "final_summary.json",
+              "description": "Filesystem path where the validated operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "enriched_accounts is a list and every valid record has account_id and balance.",
+            "final_summary.json exists at OUTPUT_PATH and contains record_count, total_balance, currency_distribution and average_acceptance_rate.",
+            "The persisted JSON is valid and can be loaded with json.load."
+          ],
+          "expectedResult": "A validated final_summary.json file is written with portfolio aggregates and per-account records.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A GitHub Copilot API account with API credentials (documentation: docs.github.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A GitHub Copilot API account with API credentials (documentation: docs.github.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "A request authorization pattern in which the caller sends a signed token in the Authorization header so the service can verify identity and scopes without a session cookie."
+        },
+        {
+          "term": "Cursor-Based Pagination",
+          "definition": "A pagination strategy that uses an opaque next-page token or cursor instead of numeric offsets to retrieve large result sets consistently."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer after HTTP 429 or 5xx responses to avoid overwhelming a service and to respect its published limits."
+        },
+        {
+          "term": "Idempotent Persistence",
+          "definition": "A write pattern that produces the same stored result when the same input is processed more than once, which prevents duplicate summaries after retries."
+        },
+        {
+          "term": "Schema Validation",
+          "definition": "A defensive check that required fields and value types exist before aggregation so malformed upstream records fail fast instead of corrupting the output."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Tinkr API returns 401 Unauthorized.",
+          "solution": "Confirm TINKR_API_KEY is present in .env, has no trailing whitespace, and is sent as Authorization: Bearer <token>; regenerate the key in the Tinkr dashboard if it was revoked."
+        },
+        {
+          "problem": "GitHub Copilot API returns 403 or 404 for the usage endpoint.",
+          "solution": "Verify GITHUB_ORG matches the organization that owns the Copilot subscription and that the token has the required organization Copilot permissions; also confirm the X-GitHub-Api-Version header is set to 2022-11-28."
+        },
+        {
+          "problem": "final_summary.json is empty or missing after the run.",
+          "solution": "Check that OUTPUT_PATH points to a writable directory, run the script from the project folder, and inspect the enriched_accounts list for an empty array before the persistence call."
+        },
+        {
+          "problem": "The pipeline raises KeyError on a nested field.",
+          "solution": "Use .get with defaults for every API dictionary access and confirm the mock response shape matches the live response; add a schema check before aggregation."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Tinkr API",
+          "url": "https://docs.tink.com"
+        },
+        {
+          "label": "GitHub Copilot API",
+          "url": "https://docs.github.com/en/copilot"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "tinkr-weaviate-vector-automation-pipeline",
+    "title": "Tinkr + Weaviate Vector Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Tinkr with Weaviate Vector and Tinkr API simplifies financial data aggregation and access. Weaviate is an open-source vector database with a GraphQL API for semantic search, hybrid search and RAG at scale.",
+    "category": "Finance",
+    "tags": [
+      "financial-data",
+      "api",
+      "aggregation",
+      "vector-database",
+      "semantic-search",
+      "rag",
+      "open-source"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-04 14:39 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Tinkr API", "Weaviate Vector API"],
+      "api_slugs": ["tinkr-api", "weaviate-vector-api"],
+      "alternative_slugs": ["tink-alternatives"],
+      "useCase": "The API is used to access and aggregate financial data from multiple sources. It enhances financial applications with rich data. Then Semantic search, RAG and recommendation systems.",
+      "steps": [
+        {
+          "title": "Ingest source records from Tinkr",
+          "description": "Call the Tinkr account listing endpoint, then fetch the transactions of each account so every record carries both a booked balance and an aggregated transaction total. The step normalizes nested monetary objects into plain floats and returns a flat list of dictionaries that the vector stage can index without further parsing.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it consumes no upstream data and produces the module-level list tinkr_records that every later stage depends on. The contract is GET https://api.tink.com/v1/accounts/list with the headers Authorization: Bearer <token> and Accept: application/json, returning an object whose accounts key holds an array of account objects with id, name, currencyCode and a nested balances.booked.amount.value field; each account is then followed by GET https://api.tink.com/v1/transactions/list?accountId=<id>&pageSize=50 returning a transactions array. Edge cases handled in code: the accounts array may be empty, balances may be absent or of an unexpected type, monetary values may arrive as strings, and the endpoint is paginated, so pageSize is capped and only the first three accounts are expanded to keep the dry run bounded and inside rate limits.",
+          "code_snippet": "import json\nimport os\nimport re\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nDEFAULT_TINKR_BASE = 'https://api.tink.com/v1'\nTINKR_BASE = os.environ.get('TINKR_API_BASE', DEFAULT_TINKR_BASE)\nTINKR_TOKEN = os.environ.get('TINKR_API_TOKEN', '')\n\n\ndef normalize_base(base):\n    # A base without a scheme (for example a bare host or a test placeholder)\n    # makes urllib raise \"unknown url type\", so a scheme is always enforced.\n    value = (base or '').strip()\n    if not value:\n        value = DEFAULT_TINKR_BASE\n    if not re.match(r'^https?://', value, flags=re.IGNORECASE):\n        value = 'https://' + value.lstrip('/')\n    return value.rstrip('/')\n\n\ndef tinkr_get(path, params=None):\n    # urlencode keeps reserved characters inside account ids correctly escaped\n    base = normalize_base(TINKR_BASE)\n    safe_path = path if path.startswith('/') else '/' + path\n    query = '?' + urllib.parse.urlencode(params) if params else ''\n    url = base + safe_path + query\n    headers = {'Authorization': 'Bearer ' + TINKR_TOKEN, 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            # Explicit UTF-8 decoding keeps behaviour identical on every operating system\n            raw = response.read().decode('utf-8')\n    except (urllib.error.URLError, ValueError, OSError):\n        # A transport failure must not abort the whole workflow; return an empty payload\n        return {}\n    try:\n        parsed = json.loads(raw)\n    except (TypeError, ValueError):\n        return {}\n    return parsed if isinstance(parsed, dict) else {}\n\n\ndef read_amount(container):\n    # Tink nests monetary values two levels deep, so each level is type checked\n    if not isinstance(container, dict):\n        return 0.0\n    amount = container.get('amount', container)\n    if not isinstance(amount, dict):\n        return 0.0\n    value = amount.get('value', 0.0)\n    try:\n        return float(value)\n    except (TypeError, ValueError):\n        return 0.0\n\n\ndef fetch_tinkr_records(max_accounts=3):\n    payload = tinkr_get('/accounts/list')\n    accounts = payload.get('accounts', [])\n    if not isinstance(accounts, list):\n        accounts = []\n    records = []\n    for account in accounts[:max_accounts]:\n        if not isinstance(account, dict):\n            continue\n        account_id = account.get('id', '')\n        # Transactions are account scoped, therefore one follow-up call per account\n        tx_payload = tinkr_get('/transactions/list', {'accountId': account_id, 'pageSize': 50})\n        transactions = tx_payload.get('transactions', [])\n        if not isinstance(transactions, list):\n            transactions = []\n        amounts = [read_amount(tx.get('amount', {})) for tx in transactions if isinstance(tx, dict)]\n        balances = account.get('balances', {})\n        booked = balances.get('booked', {}) if isinstance(balances, dict) else {}\n        record = {\n            'account_id': account_id,\n            'name': account.get('name', 'unnamed'),\n            'currency': account.get('currencyCode', 'EUR'),\n            'balance': read_amount(booked),\n            'transaction_count': len(transactions),\n            'transaction_total': round(sum(amounts), 2),\n        }\n        records.append(record)\n    return records\n\n\ntinkr_records = fetch_tinkr_records()\nprint('Tinkr records:', len(tinkr_records))",
+          "mock_response": {
+            "accounts": [
+              {
+                "id": "acc-7f31c2a9",
+                "name": "Everyday Checking",
+                "currencyCode": "EUR",
+                "balances": {
+                  "booked": {
+                    "amount": {
+                      "value": "4210.55",
+                      "currencyCode": "EUR"
+                    }
+                  }
+                }
+              },
+              {
+                "id": "acc-2b90de14",
+                "name": "Business Savings",
+                "currencyCode": "SEK",
+                "balances": {
+                  "booked": {
+                    "amount": {
+                      "value": "118400.00",
+                      "currencyCode": "SEK"
+                    }
+                  }
+                }
+              }
+            ],
+            "transactions": [
+              {
+                "id": "tx-1001",
+                "accountId": "acc-7f31c2a9",
+                "amount": {
+                  "value": "-42.90",
+                  "currencyCode": "EUR"
+                }
+              },
+              {
+                "id": "tx-1002",
+                "accountId": "acc-7f31c2a9",
+                "amount": {
+                  "value": "1850.00",
+                  "currencyCode": "EUR"
+                }
+              }
+            ]
+          },
+          "actions": [
+            "Read TINKR_API_BASE and TINKR_API_TOKEN from the environment instead of hardcoding credentials",
+            "Call GET /accounts/list and iterate the accounts array defensively with .get()",
+            "Call GET /transactions/list per account with accountId and pageSize query parameters",
+            "Convert nested amount.value strings to floats and aggregate them into transaction_total",
+            "Assign the normalized list to the module-level variable tinkr_records"
+          ],
+          "commands": [
+            {
+              "label": "Export the Tinkr token",
+              "language": "bash",
+              "code": "export TINKR_API_TOKEN=<your-tinkr-api-token>"
+            },
+            {
+              "label": "Run the ingestion stage",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "TINKR_API_BASE",
+              "value": "https://api.tink.com/v1",
+              "description": "Base URL of the Tinkr API; every resource path is appended to it"
+            },
+            {
+              "key": "TINKR_API_TOKEN",
+              "value": "<your-tinkr-api-token>",
+              "description": "OAuth bearer token sent in the Authorization header"
+            },
+            {
+              "key": "MAX_ACCOUNTS",
+              "value": "3",
+              "description": "Upper bound on accounts expanded with a transaction call to stay inside rate limits"
+            }
+          ],
+          "tools": ["Tinkr API"],
+          "checklist": [
+            "The script prints a record count greater than zero",
+            "Every record contains account_id, currency, balance and transaction_total keys",
+            "No exception is raised when the accounts array is empty"
+          ],
+          "expectedResult": "A normalized list of account records is stored in tinkr_records and ready for vector indexing.",
+          "links": [
+            {
+              "label": "Tinkr API Documentation",
+              "url": "https://docs.tink.com"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Weaviate Vector",
+          "description": "Index every normalized Tinkr record as an object in a Weaviate schema class, attaching a deterministic vector derived from the account name and currency. The step then reads the objects back through the REST listing endpoint so the aggregation stage works on the persisted representation rather than on local state.",
+          "technical_explanation": "This step is the enrichment and persistence boundary: it consumes the module-level list tinkr_records produced by step 1 and produces weaviate_indexed plus weaviate_objects for step 3. The contract is POST https://weaviate.io/v1/objects with headers Authorization: Bearer <key> and Content-Type: application/json and a body of the form {\"class\": \"FinancialAccount\", \"vector\": [...], \"properties\": {...}}, which returns the stored object with id, class, vector and properties; the read-back is GET https://weaviate.io/v1/objects?class=FinancialAccount&limit=100 returning an objects array. Edge cases handled in code: the class must exist before the first write or the server answers 422, the listing may be empty because of eventual consistency so the POST responses are kept as a fallback, vectors must be plain floats rather than integers, and the limit parameter is bounded to avoid unbounded payloads.",
+          "code_snippet": "import hashlib\nimport json\nimport os\nimport urllib.parse\nimport urllib.request\n\nWEAVIATE_BASE = os.environ.get('WEAVIATE_URL', 'https://weaviate.io/v1')\nWEAVIATE_TOKEN = os.environ.get('WEAVIATE_API_KEY', '')\nWEAVIATE_CLASS = os.environ.get('WEAVIATE_CLASS', 'FinancialAccount')\n\ndef deterministic_vector(text, dimensions=8):\n    # A hash based embedding keeps the dry run reproducible without external models\n    digest = hashlib.sha256(text.encode('utf-8')).digest()\n    return [round(digest[i] / 255.0, 6) for i in range(dimensions)]\n\ndef weaviate_request(path, method='GET', body=None):\n    url = WEAVIATE_BASE + path\n    headers = {'Authorization': 'Bearer ' + WEAVIATE_TOKEN, 'Content-Type': 'application/json'}\n    data = json.dumps(body).encode('utf-8') if body is not None else None\n    request = urllib.request.Request(url, data=data, headers=headers, method=method)\n    with urllib.request.urlopen(request, timeout=30) as response:\n        raw = response.read().decode('utf-8')\n    # A 204 style empty body must not break the JSON parser\n    return json.loads(raw) if raw else {}\n\ndef index_records(records):\n    created = []\n    for record in records:\n        # The vector is derived from stable business fields so re-runs produce identical values\n        seed = str(record.get('name', '')) + ' ' + str(record.get('currency', ''))\n        body = {'class': WEAVIATE_CLASS, 'vector': deterministic_vector(seed), 'properties': record}\n        result = weaviate_request('/objects', method='POST', body=body)\n        created.append({\n            'id': result.get('id', ''),\n            'class': result.get('class', WEAVIATE_CLASS),\n            'vector': result.get('vector', []),\n            'properties': result.get('properties', record),\n        })\n    return created\n\ndef list_objects(limit=100):\n    query = urllib.parse.urlencode({'class': WEAVIATE_CLASS, 'limit': limit})\n    payload = weaviate_request('/objects?' + query)\n    objects = payload.get('objects', [])\n    normalized = []\n    for obj in objects:\n        normalized.append({\n            'id': obj.get('id', ''),\n            'class': obj.get('class', WEAVIATE_CLASS),\n            'vector': obj.get('vector', []),\n            'properties': obj.get('properties', {}),\n        })\n    return normalized\n\nweaviate_indexed = index_records(tinkr_records)\nweaviate_objects = list_objects()\nprint('Indexed:', len(weaviate_indexed), 'Fetched:', len(weaviate_objects))",
+          "mock_response": {
+            "objects": [
+              {
+                "id": "8f2c1d4e-6a71-4b0c-9d33-1f5a7c2b9e10",
+                "class": "FinancialAccount",
+                "vector": [
+                  0.431373, 0.121569, 0.87451, 0.203922, 0.556863, 0.031373,
+                  0.74902, 0.317647
+                ],
+                "properties": {
+                  "account_id": "acc-7f31c2a9",
+                  "name": "Everyday Checking",
+                  "currency": "EUR",
+                  "balance": 4210.55,
+                  "transaction_count": 2,
+                  "transaction_total": 1807.1
+                }
+              },
+              {
+                "id": "b1a94c07-2e58-4f6d-8c22-7d0e3a5b6f41",
+                "class": "FinancialAccount",
+                "vector": [
+                  0.219608, 0.690196, 0.047059, 0.482353, 0.905882, 0.164706,
+                  0.333333, 0.588235
+                ],
+                "properties": {
+                  "account_id": "acc-2b90de14",
+                  "name": "Business Savings",
+                  "currency": "SEK",
+                  "balance": 118400.0,
+                  "transaction_count": 0,
+                  "transaction_total": 0.0
+                }
+              }
+            ],
+            "totalResults": 2
+          },
+          "actions": [
+            "Derive an 8-dimensional deterministic vector from account name and currency with hashlib",
+            "POST each record to /objects with class, vector and properties in the JSON body",
+            "Read the persisted objects back through GET /objects with class and limit query parameters",
+            "Keep the POST responses in weaviate_indexed as a fallback for eventual consistency",
+            "Assign weaviate_objects as the module-level input for the aggregation stage"
+          ],
+          "commands": [
+            {
+              "label": "Export the Weaviate cluster URL",
+              "language": "bash",
+              "code": "export WEAVIATE_URL=https://<your-weaviate-cluster>/v1"
+            },
+            {
+              "label": "Export the Weaviate API key",
+              "language": "bash",
+              "code": "export WEAVIATE_API_KEY=<your-weaviate-api-key>"
+            },
+            {
+              "label": "Run the indexing stage",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "WEAVIATE_URL",
+              "value": "https://weaviate.io/v1",
+              "description": "Base URL of the Weaviate REST API; replace with your cluster URL in production"
+            },
+            {
+              "key": "WEAVIATE_API_KEY",
+              "value": "<your-weaviate-api-key>",
+              "description": "Bearer token or OIDC token accepted by the cluster"
+            },
+            {
+              "key": "WEAVIATE_CLASS",
+              "value": "FinancialAccount",
+              "description": "Schema class that stores the indexed financial records"
+            }
+          ],
+          "tools": ["Weaviate Vector API"],
+          "checklist": [
+            "The script prints an indexed count equal to the number of Tinkr records",
+            "Each returned object carries an id, a class and an 8-element vector",
+            "The properties block of every object matches the normalized Tinkr record"
+          ],
+          "expectedResult": "All Tinkr records exist as vectorized Weaviate objects and are available in weaviate_objects.",
+          "links": [
+            {
+              "label": "Weaviate Vector API Documentation",
+              "url": "https://weaviate.io/developers/weaviate/api/rest"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Validate every persisted object, reject records without an account identifier and aggregate balances per currency. The step computes mean and median balance with the statistics module and writes a stable JSON artifact to disk for downstream reporting.",
+          "technical_explanation": "This step is the pure-Python aggregation and persistence boundary: it consumes weaviate_objects from step 2 with weaviate_indexed as a fallback and produces the module-level dictionary summary plus the file summary.json. No network call is made, so the contract is internal: each object must expose a properties dictionary containing account_id, currency and balance, and anything failing that check is moved into the rejected list with a machine readable reason instead of raising. Edge cases handled in code: an empty object list yields zeroed aggregates rather than a statistics error, balance values arriving as strings are coerced with float() inside a guarded block, unknown currencies are bucketed under UNKNOWN, and the output file is written with explicit UTF-8 encoding and sorted keys so repeated runs are byte-identical.",
+          "code_snippet": "import json\nimport os\nimport statistics\nfrom collections import Counter\n\nSUMMARY_PATH = os.environ.get('SUMMARY_PATH', 'summary.json')\n\ndef validate_objects(objects):\n    valid = []\n    rejected = []\n    for obj in objects:\n        props = obj.get('properties', {})\n        # A malformed properties block must be rejected, never silently coerced\n        if not isinstance(props, dict):\n            rejected.append({'id': obj.get('id', ''), 'reason': 'properties_not_object'})\n            continue\n        account_id = props.get('account_id', '')\n        if not account_id:\n            rejected.append({'id': obj.get('id', ''), 'reason': 'missing_account_id'})\n            continue\n        valid.append(props)\n    return valid, rejected\n\ndef build_summary(valid, rejected):\n    currency_counter = Counter(str(item.get('currency', 'UNKNOWN')) for item in valid)\n    balances = []\n    totals = {}\n    for item in valid:\n        try:\n            balance = float(item.get('balance', 0.0))\n        except (TypeError, ValueError):\n            balance = 0.0\n        balances.append(balance)\n        currency = str(item.get('currency', 'UNKNOWN'))\n        totals[currency] = round(totals.get(currency, 0.0) + balance, 2)\n    summary = {\n        'generated_at': '2026-12-04T14:38:00Z',\n        'record_count': len(valid),\n        'rejected_count': len(rejected),\n        'currency_breakdown': dict(currency_counter),\n        'balance_totals_by_currency': totals,\n        'mean_balance': round(statistics.mean(balances), 2) if balances else 0.0,\n        'median_balance': round(statistics.median(balances), 2) if balances else 0.0,\n        'rejected': rejected,\n    }\n    return summary\n\ndef persist_summary(summary, path):\n    # Sorted keys and explicit UTF-8 make the artifact diff friendly across runs\n    with open(path, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return path\n\nsource_objects = weaviate_objects if weaviate_objects else weaviate_indexed\nvalid_records, rejected_records = validate_objects(source_objects)\nsummary = build_summary(valid_records, rejected_records)\nsummary_path = persist_summary(summary, SUMMARY_PATH)\nprint(json.dumps(summary, indent=2))\nprint('Written to', summary_path)",
+          "mock_response": {
+            "generated_at": "2026-12-04T14:38:00Z",
+            "record_count": 2,
+            "rejected_count": 0,
+            "currency_breakdown": {
+              "EUR": 1,
+              "SEK": 1
+            },
+            "balance_totals_by_currency": {
+              "EUR": 4210.55,
+              "SEK": 118400.0
+            },
+            "mean_balance": 61305.28,
+            "median_balance": 61305.28,
+            "rejected": []
+          },
+          "actions": [
+            "Validate each object's properties block and collect rejected records with a reason code",
+            "Aggregate balances per currency with a dictionary accumulator and Counter",
+            "Compute mean and median balance with statistics while guarding the empty list case",
+            "Persist the summary as UTF-8 JSON with sorted keys to SUMMARY_PATH",
+            "Print the final summary to stdout for verification"
+          ],
+          "commands": [
+            {
+              "label": "Run the full pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Filesystem path of the persisted operational summary artifact"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists in the project folder and parses as valid JSON",
+            "record_count plus rejected_count equals the number of objects read in step 2",
+            "balance_totals_by_currency sums match the individual record balances"
+          ],
+          "expectedResult": "A validated, aggregated operational summary is persisted to summary.json and printed to the terminal.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A Weaviate Vector API account with API credentials (documentation: weaviate.io)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Tinkr API account with API credentials (documentation: docs.tink.com)",
+        "A Weaviate Vector API account with API credentials (documentation: weaviate.io)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Deterministic Vector Embedding",
+          "definition": "A reproducible mapping from a text string to a fixed-length numeric vector produced by a hash function instead of a trained model, so identical input always yields an identical vector."
+        },
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An authorization scheme in which the caller sends a signed token inside the Authorization header of every request, and the server validates the token signature and expiry before processing."
+        },
+        {
+          "term": "Idempotent Object Write",
+          "definition": "A write operation that leaves the stored state unchanged when it is repeated with the same identifier, which makes retries after network failures safe."
+        },
+        {
+          "term": "Schema Class",
+          "definition": "A named collection inside a vector database that declares the property set, data types and vectorizer configuration applied to every object stored in it."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer between attempts after an HTTP 429 response so the client stops competing with itself for the remaining quota."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The Tinkr call returns HTTP 401 with an invalid_token error body.",
+          "solution": "Tink access tokens expire after roughly one hour. Request a fresh token from the Tink token endpoint with your client credentials, then re-export TINKR_API_TOKEN in the shell before running workflow.py again."
+        },
+        {
+          "problem": "The Weaviate write returns HTTP 422 stating that the class does not exist.",
+          "solution": "Create the class first with a POST to /v1/schema containing the class name and property definitions, or point WEAVIATE_CLASS at a class that already exists in the cluster."
+        },
+        {
+          "problem": "The GET /v1/objects call returns an empty objects array directly after indexing.",
+          "solution": "Object visibility can lag behind the write acknowledgement. The script already falls back to the POST responses stored in weaviate_indexed; alternatively add a short sleep and retry the listing once."
+        },
+        {
+          "problem": "Either API answers with HTTP 429 and a Retry-After header.",
+          "solution": "Read the Retry-After value, sleep for that many seconds and retry with exponential backoff capped at five attempts; never retry in a tight loop."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Tinkr API",
+          "url": "https://docs.tink.com"
+        },
+        {
+          "label": "Weaviate Vector API",
+          "url": "https://weaviate.io/developers/weaviate/api/rest"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
