@@ -68,7 +68,11 @@
       "aws-lambda-api",
       "ibm-watson-text-to-speech-api",
       "aws-s3-api",
-      "twitch-api"
+      "twitch-api",
+      "openai-embeddings-api",
+      "openai-gpt-4-api",
+      "microsoft-azure-cognitive-services-api",
+      "openai-dall-e-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -130,26 +134,33 @@
       "sentry-performance-airtable-automation-pipeline",
       "slack-twitch-automation-pipeline",
       "clerk-user-onboarding",
-      "auth0-sso-provisioning"
+      "auth0-sso-provisioning",
+      "sendinblue-email-google-gemini-automation-pipeline",
+      "twilio-messaging-openai-batch-automation-pipeline",
+      "twilio-messaging-ibm-watson-discovery-automation-pipeline",
+      "s3-static-site-publishing"
     ]
   },
-  "lastSentAt": "2026-11-30 20:38:45",
+  "lastSentAt": "2026-12-02 01:38:45",
   "pendingCampaign": {
-    "id": "205704810961307379",
-    "createdAt": "2026-12-02T01:36:36.872Z",
+    "id": "205935442083710866",
+    "createdAt": "2026-12-04T14:42:23.908Z",
     "slugs": {
-      "insights": [],
+      "insights": [
+        "agents-skills-tools-plugins-architecture",
+        "llm-evaluation-what-to-measure-score-automate"
+      ],
       "apis": [
-        "openai-embeddings-api",
-        "openai-gpt-4-api",
-        "microsoft-azure-cognitive-services-api",
-        "openai-dall-e-api"
+        "microsoft-graph-api",
+        "linear-graphql-api",
+        "github-rest-api",
+        "telegram-bot-api"
       ],
       "workflows": [
-        "sendinblue-email-google-gemini-automation-pipeline",
-        "twilio-messaging-openai-batch-automation-pipeline",
-        "twilio-messaging-ibm-watson-discovery-automation-pipeline",
-        "s3-static-site-publishing"
+        "tinkr-weaviate-vector-automation-pipeline",
+        "tinkr-github-copilot-automation-pipeline",
+        "squarespace-tinkr-automation-pipeline",
+        "asset-backup-automation"
       ]
     }
   }
