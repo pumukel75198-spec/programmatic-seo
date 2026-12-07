@@ -78,7 +78,11 @@
       "microsoft-graph-api",
       "linear-graphql-api",
       "github-rest-api",
-      "telegram-bot-api"
+      "telegram-bot-api",
+      "discord-bot-api",
+      "salesforce-rest-api",
+      "zendesk-support-api",
+      "hubspot-crm-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -148,26 +152,30 @@
       "tinkr-weaviate-vector-automation-pipeline",
       "tinkr-github-copilot-automation-pipeline",
       "squarespace-tinkr-automation-pipeline",
-      "asset-backup-automation"
+      "asset-backup-automation",
+      "amazon-aws-lambda-upstash-redis-automation-pipeline",
+      "doppler-secrets-resend-email-automation-pipeline",
+      "mapbox-maps-resend-email-automation-pipeline",
+      "store-locator-geocoding"
     ]
   },
-  "lastSentAt": "2026-12-04 14:44:46",
+  "lastSentAt": "2026-12-07 18:59:48",
   "pendingCampaign": {
-    "id": "206223262333536200",
-    "createdAt": "2026-12-07T18:57:10.268Z",
+    "id": "206231482203637747",
+    "createdAt": "2026-12-07T21:07:49.602Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "discord-bot-api",
-        "salesforce-rest-api",
-        "zendesk-support-api",
-        "hubspot-crm-api"
+        "slack-web-api",
+        "google-sheets-api",
+        "openai-batch-api",
+        "doppler-secrets-api"
       ],
       "workflows": [
-        "amazon-aws-lambda-upstash-redis-automation-pipeline",
-        "doppler-secrets-resend-email-automation-pipeline",
-        "mapbox-maps-resend-email-automation-pipeline",
-        "store-locator-geocoding"
+        "weather-driven-ops-alerts",
+        "inventory-sync-automation",
+        "shopify-order-automation",
+        "social-media-analytics"
       ]
     }
   }
