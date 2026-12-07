@@ -30579,5 +30579,815 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "mapbox-maps-resend-email-automation-pipeline",
+    "title": "Mapbox Maps + Resend Email Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Mapbox Maps with Resend Email and The Mapbox Maps API provides interactive maps, geocoding and routing for web and mobile applications with high performance. The Resend API simplifies transactional email with clean documentation, React Email templates and reliable delivery.",
+    "category": "Geodata",
+    "tags": [
+      "maps",
+      "geolocation",
+      "routing",
+      "visualization",
+      "email",
+      "transactional",
+      "developer-tools"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-07 18:47 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Mapbox Maps API", "Resend Email API"],
+      "api_slugs": ["mapbox-maps-api", "resend-email-api"],
+      "alternative_slugs": [],
+      "useCase": "Location search, delivery services and data-driven map visualizations. Then Signup confirmations, password resets and notifications.",
+      "steps": [
+        {
+          "title": "Ingest source records from Mapbox Maps",
+          "description": "Resolve a fixed list of postal addresses into coordinates with the Mapbox Geocoding API, which is part of the Mapbox Maps API family. Each address is URL-encoded, sent as a single-feature query and normalized into a flat record that the later stages can consume without touching the raw GeoJSON again.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it owns all contact with api.mapbox.com and converts the GeoJSON FeatureCollection returned by the Geocoding API into a flat list of dictionaries that every later stage treats as the source of truth. The contract is a GET request to https://api.mapbox.com/geocoding/v5/mapbox.places/{query}.json where the query segment is percent-encoded and the access_token, limit and types parameters are passed as a urlencode query string; the response is a FeatureCollection whose features array carries place_name and a center array ordered as longitude then latitude. Edge cases handled here are an empty features array for unresolvable addresses, an HTTPError for invalid or rate-limited tokens, and a center array shorter than two elements, all of which are normalized to found=False with null coordinates instead of raising. The limit parameter is pinned to 1 so the payload stays small and the mapping from input address to output record remains one-to-one.",
+          "code_snippet": "import re\nimport json\nimport os\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nMAPBOX_BASE = \"https://api.mapbox.com\"\nGEOCODE_PATH = \"/geocoding/v5/mapbox.places/{query}.json\"\n\n\ndef geocode_addresses(addresses, token):\n    # The result list is the single normalized structure every later step consumes.\n    results = []\n    for address in addresses:\n        # Percent-encode the address so commas and spaces cannot break the path segment.\n        encoded = urllib.parse.quote(address, safe=\"\")\n        params = urllib.parse.urlencode({\"access_token\": token, \"limit\": 1, \"types\": \"address,place\"})\n        url = MAPBOX_BASE + GEOCODE_PATH.format(query=encoded) + \"?\" + params\n        request = urllib.request.Request(url, headers={\"Accept\": \"application/json\"})\n        try:\n            with urllib.request.urlopen(request, timeout=30) as response:\n                payload = json.loads(response.read().decode(\"utf-8\"))\n        except urllib.error.HTTPError as error:\n            # A 401 or 429 must not abort the whole batch, so the failure is recorded per address.\n            results.append({\"query\": address, \"found\": False, \"place_name\": \"\", \"lat\": None, \"lon\": None, \"error\": str(error.code)})\n            continue\n        features = payload.get(\"features\", [])\n        if not features:\n            results.append({\"query\": address, \"found\": False, \"place_name\": \"\", \"lat\": None, \"lon\": None})\n            continue\n        feature = features[0]\n        center = feature.get(\"center\", [])\n        # center is [longitude, latitude]; guard the length before indexing.\n        results.append({\n            \"query\": address,\n            \"found\": True,\n            \"place_name\": feature.get(\"place_name\", \"\"),\n            \"lon\": center[0] if len(center) > 0 else None,\n            \"lat\": center[1] if len(center) > 1 else None,\n        })\n    return results\n\n\nADDRESSES = [\n    \"1 Infinite Loop, Cupertino, CA\",\n    \"1600 Amphitheatre Parkway, Mountain View, CA\",\n    \"1 Hacker Way, Menlo Park, CA\",\n]\nMAPBOX_ACCESS_TOKEN = os.environ.get(\"MAPBOX_ACCESS_TOKEN\", \"\")\nlocations = geocode_addresses(ADDRESSES, MAPBOX_ACCESS_TOKEN)\nprint(json.dumps(locations, indent=2))",
+          "mock_response": {
+            "type": "FeatureCollection",
+            "query": ["1", "infinite", "loop", "cupertino", "ca"],
+            "features": [
+              {
+                "id": "address.1234567890",
+                "type": "Feature",
+                "place_type": ["address"],
+                "relevance": 1,
+                "properties": {
+                  "accuracy": "rooftop"
+                },
+                "text": "Infinite Loop",
+                "place_name": "1 Infinite Loop, Cupertino, California 95014, United States",
+                "center": [-122.0308, 37.3318],
+                "geometry": {
+                  "type": "Point",
+                  "coordinates": [-122.0308, 37.3318]
+                },
+                "context": [
+                  {
+                    "id": "place.123",
+                    "text": "Cupertino"
+                  },
+                  {
+                    "id": "region.456",
+                    "text": "California"
+                  },
+                  {
+                    "id": "country.789",
+                    "text": "United States"
+                  }
+                ]
+              }
+            ],
+            "attribution": "NOTICE: (c) Mapbox"
+          },
+          "actions": [
+            "Export MAPBOX_ACCESS_TOKEN in the shell before running the script so the token is never written into source control.",
+            "Percent-encode every address with urllib.parse.quote and pass access_token, limit and types through urllib.parse.urlencode.",
+            "Normalize each GeoJSON feature into a flat record with query, found, place_name, lat and lon keys.",
+            "Record HTTPError codes per address instead of aborting the whole batch."
+          ],
+          "commands": [
+            {
+              "label": "Export the Mapbox token",
+              "language": "bash",
+              "code": "export MAPBOX_ACCESS_TOKEN=\"<your-mapbox-access-token>\""
+            },
+            {
+              "label": "Run the ingestion stage",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "MAPBOX_ACCESS_TOKEN",
+              "value": "<your-mapbox-access-token>",
+              "description": "Mapbox access token with geocoding scope, read from the environment at runtime."
+            },
+            {
+              "key": "ADDRESSES",
+              "value": "[\"1 Infinite Loop, Cupertino, CA\", \"1600 Amphitheatre Parkway, Mountain View, CA\"]",
+              "description": "Ordered list of postal addresses that will be forward-geocoded in this run."
+            },
+            {
+              "key": "limit",
+              "value": "1",
+              "description": "Caps the features array at one entry so each address maps to exactly one record."
+            }
+          ],
+          "tools": ["Mapbox Maps API"],
+          "checklist": [
+            "The printed list contains one record per input address with a boolean found flag.",
+            "Resolved records carry a non-empty place_name and a numeric lat and lon pair.",
+            "An invalid token produces records with found set to false and an error code instead of a traceback."
+          ],
+          "expectedResult": "A normalized list of geocoded location records is stored in the module-level variable locations.",
+          "links": [
+            {
+              "label": "Mapbox Maps API Documentation",
+              "url": "https://docs.mapbox.com"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Resend Email",
+          "description": "Render the normalized geocoding records into an HTML table and deliver them as a transactional email through the Resend Email API. The step consumes the locations variable from step 1, builds the request payload and stores the provider message identifier for later correlation.",
+          "technical_explanation": "This step is the notification boundary: it consumes the locations list produced by the Mapbox stage and turns it into a human-readable delivery artifact, so downstream consumers do not need to re-query the geocoding API. The contract is a POST to https://api.resend.com/emails with the headers Authorization: Bearer <RESEND_API_KEY> and Content-Type: application/json, and a JSON body containing from, to, subject and html; a successful call returns HTTP 200 with an object whose id field is the message identifier. Edge cases are an HTTPError for unverified domains or invalid keys, a recipient list that must always be an array even for a single address, and HTML escaping of place names so that an ampersand in a returned address cannot corrupt the markup. The step never hardcodes credentials: the API key, sender and recipient are read from environment variables with documented Resend sandbox defaults.",
+          "code_snippet": "import html\nimport json\nimport os\nimport urllib.error\nimport urllib.request\n\nRESEND_ENDPOINT = \"https://api.resend.com/emails\"\n\n\ndef build_email_html(records):\n    # html.escape prevents an ampersand in a place name from breaking the table markup.\n    rows = []\n    for record in records:\n        cells = (\n            \"<tr><td>\" + html.escape(record.get(\"query\", \"\")) + \"</td>\"\n            + \"<td>\" + html.escape(record.get(\"place_name\", \"\")) + \"</td>\"\n            + \"<td>\" + str(record.get(\"lat\")) + \", \" + str(record.get(\"lon\")) + \"</td></tr>\"\n        )\n        rows.append(cells)\n    header = \"<tr><th>Query</th><th>Place</th><th>Coordinates</th></tr>\"\n    return \"<h2>Geocoding summary</h2><table border='1'>\" + header + \"\".join(rows) + \"</table>\"\n\n\ndef send_summary_email(records, api_key, sender, recipient):\n    body = {\n        \"from\": sender,\n        \"to\": [recipient],\n        \"subject\": \"Mapbox geocoding summary\",\n        \"html\": build_email_html(records),\n    }\n    data = json.dumps(body).encode(\"utf-8\")\n    headers = {\"Authorization\": \"Bearer \" + api_key, \"Content-Type\": \"application/json\"}\n    request = urllib.request.Request(RESEND_ENDPOINT, data=data, headers=headers, method=\"POST\")\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status not in (200, 201):\n                raise RuntimeError(\"Resend send failed with status \" + str(response.status))\n            return json.loads(response.read().decode(\"utf-8\"))\n    except urllib.error.HTTPError as error:\n        # The error body carries the Resend validation message, so surface it verbatim.\n        detail = error.read().decode(\"utf-8\")\n        raise RuntimeError(\"Resend rejected the request: \" + detail)\n\n\nRESEND_API_KEY = os.environ.get(\"RESEND_API_KEY\", \"\")\nRESEND_FROM = os.environ.get(\"RESEND_FROM\", \"onboarding@resend.dev\")\nRESEND_TO = os.environ.get(\"RESEND_TO\", \"delivered@resend.dev\")\nemail_receipt = send_summary_email(locations, RESEND_API_KEY, RESEND_FROM, RESEND_TO)\nprint(json.dumps(email_receipt, indent=2))",
+          "mock_response": {
+            "id": "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+          },
+          "actions": [
+            "Read RESEND_API_KEY, RESEND_FROM and RESEND_TO from the environment instead of embedding credentials.",
+            "Render the locations list into an HTML table with html.escape applied to every interpolated value.",
+            "POST the JSON payload to https://api.resend.com/emails with the Authorization Bearer header.",
+            "Capture the returned id field into the module-level email_receipt variable."
+          ],
+          "commands": [
+            {
+              "label": "Export the Resend credentials",
+              "language": "bash",
+              "code": "export RESEND_API_KEY=\"<your-resend-api-key>\" RESEND_FROM=\"alerts@your-verified-domain.com\" RESEND_TO=\"ops@your-verified-domain.com\""
+            },
+            {
+              "label": "Run the delivery stage",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "RESEND_API_KEY",
+              "value": "<your-resend-api-key>",
+              "description": "Resend API key sent as a Bearer token on every request."
+            },
+            {
+              "key": "RESEND_FROM",
+              "value": "alerts@your-verified-domain.com",
+              "description": "Verified sender address; the sandbox default onboarding@resend.dev works for test sends."
+            },
+            {
+              "key": "RESEND_TO",
+              "value": "ops@your-verified-domain.com",
+              "description": "Recipient address wrapped in a single-element array in the request body."
+            }
+          ],
+          "tools": ["Resend Email API"],
+          "checklist": [
+            "The request body contains from, to, subject and html keys and to is a JSON array.",
+            "A successful call prints an object with a non-empty id field.",
+            "An unverified sender produces a RuntimeError that includes the Resend validation message."
+          ],
+          "expectedResult": "A transactional email containing the geocoding table is delivered and its message identifier is stored in email_receipt.",
+          "links": [
+            {
+              "label": "Resend Email API Documentation",
+              "url": "https://resend.com/docs"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Aggregate the geocoding records and the delivery receipt into a single operational summary, validate the schema and write it to disk as JSON. The step performs no network calls and depends only on the locations and email_receipt variables produced by the previous stages.",
+          "technical_explanation": "This step is the persistence boundary: it consumes locations from the Mapbox stage and email_receipt from the Resend stage, validates that both structures are present and well typed, and materializes a durable artifact that a scheduler or dashboard can read without re-running the pipeline. There is no API contract here; the contract is the output schema, which fixes the keys generated_at, total_queries, resolved, unresolved, centroid and email_id so downstream consumers can rely on stable field names. Edge cases are an empty locations list, records whose lat or lon is null because geocoding failed, and a receipt without an id field, all of which are handled with .get defaults and explicit length checks before any division. The centroid is only computed when at least one numeric coordinate pair exists, which prevents a ZeroDivisionError.",
+          "code_snippet": "import time\nimport json\nimport os\nfrom datetime import datetime, timezone\n\n\ndef summarize(locations, receipt):\n    # Filter first so the centroid never mixes resolved and unresolved records.\n    found = [item for item in locations if item.get(\"found\")]\n    unresolved = [item.get(\"query\", \"\") for item in locations if not item.get(\"found\")]\n    lats = [item.get(\"lat\") for item in found if isinstance(item.get(\"lat\"), (int, float))]\n    lons = [item.get(\"lon\") for item in found if isinstance(item.get(\"lon\"), (int, float))]\n    summary = {\n        \"generated_at\": datetime.now(timezone.utc).isoformat(),\n        \"total_queries\": len(locations),\n        \"resolved\": len(found),\n        \"unresolved\": unresolved,\n        \"centroid\": {\n            \"lat\": round(sum(lats) / len(lats), 6) if lats else None,\n            \"lon\": round(sum(lons) / len(lons), 6) if lons else None,\n        },\n        \"email_id\": receipt.get(\"id\", \"\"),\n    }\n    return summary\n\n\nsummary = summarize(locations, email_receipt)\noutput_path = os.environ.get(\"SUMMARY_PATH\", \"geocoding_summary.json\")\nwith open(output_path, \"w\", encoding=\"utf-8\") as handle:\n    json.dump(summary, handle, indent=2)\nprint(json.dumps(summary, indent=2))",
+          "mock_response": {
+            "generated_at": "2026-12-07T18:46:12.481000+00:00",
+            "total_queries": 3,
+            "resolved": 3,
+            "unresolved": [],
+            "centroid": {
+              "lat": 37.484,
+              "lon": -122.148
+            },
+            "email_id": "4ef9a417-02e9-4d39-ad75-9611e0fcc33c"
+          },
+          "actions": [
+            "Filter the locations list into resolved and unresolved subsets before any arithmetic.",
+            "Guard the centroid computation with an isinstance check and a non-empty list test.",
+            "Read the output path from SUMMARY_PATH and write the summary with UTF-8 encoding.",
+            "Carry the Resend message identifier into the summary as email_id for later correlation."
+          ],
+          "commands": [
+            {
+              "label": "Set the output path",
+              "language": "bash",
+              "code": "export SUMMARY_PATH=\"geocoding_summary.json\""
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "python -c \"import json;print(json.load(open('geocoding_summary.json'))['resolved'])\""
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "geocoding_summary.json",
+              "description": "Filesystem path where the aggregated operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "The output file exists and parses as JSON with the six documented top-level keys.",
+            "resolved plus the length of unresolved equals total_queries.",
+            "email_id matches the id returned by the Resend stage."
+          ],
+          "expectedResult": "A validated geocoding_summary.json file is written to disk containing counts, unresolved queries, the centroid and the Resend message identifier.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Mapbox Maps API account with API credentials (documentation: docs.mapbox.com)",
+        "A Resend Email API account with API credentials (documentation: resend.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Mapbox Maps API account with API credentials (documentation: docs.mapbox.com)",
+        "A Resend Email API account with API credentials (documentation: resend.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Forward Geocoding",
+          "definition": "The conversion of a free-form postal address string into normalized coordinates and a canonical place name returned as a GeoJSON feature."
+        },
+        {
+          "term": "Access Token Scoping",
+          "definition": "The practice of restricting a Mapbox token to specific URL restrictions and scopes so a leaked token cannot be replayed against unrelated endpoints."
+        },
+        {
+          "term": "Transactional Email Delivery",
+          "definition": "A one-to-one, event-triggered message send where the provider returns a message identifier that can later be correlated with delivery webhooks."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits for an increasing delay after HTTP 429 responses so the client stops competing with its own quota consumption."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Mapbox returns HTTP 401 with the message 'Not Authorized - Invalid Token'.",
+          "solution": "Confirm that MAPBOX_ACCESS_TOKEN is exported in the same shell that runs workflow.py and that the token has the geocoding scope enabled in the Mapbox account dashboard."
+        },
+        {
+          "problem": "Resend returns HTTP 403 because the recipient domain is not verified for the sending account.",
+          "solution": "Verify the sending domain in Resend and set RESEND_FROM to an address on that domain, or use the sandbox sender onboarding@resend.dev with delivered@resend.dev as recipient during testing."
+        },
+        {
+          "problem": "The geocoding loop returns features with an empty center array and the centroid calculation fails.",
+          "solution": "Keep the defensive length check on the center array and filter out records whose lat or lon is not an int or float before computing the mean."
+        },
+        {
+          "problem": "The script raises UnicodeEncodeError when writing the summary file on a non-UTF-8 locale.",
+          "solution": "Open the output file with encoding='utf-8' as shown in step 3 and keep ensure_ascii disabled only when the consumer explicitly supports UTF-8."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Mapbox Maps API",
+          "url": "https://docs.mapbox.com"
+        },
+        {
+          "label": "Resend Email API",
+          "url": "https://resend.com/docs"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "doppler-secrets-resend-email-automation-pipeline",
+    "title": "Doppler Secrets + Resend Email Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Doppler Secrets with Resend Email and Doppler centralizes secrets and environment configuration with a secure API and integrations for every major cloud. The Resend API simplifies transactional email with clean documentation, React Email templates and reliable delivery.",
+    "category": "Security",
+    "tags": [
+      "secrets",
+      "security",
+      "devops",
+      "configuration",
+      "email",
+      "transactional",
+      "developer-tools"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-07 18:49 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Doppler Secrets API", "Resend Email API"],
+      "api_slugs": ["doppler-secrets-api", "resend-email-api"],
+      "alternative_slugs": [],
+      "useCase": "Managing secrets and config across environments. Then Signup confirmations, password resets and notifications.",
+      "steps": [
+        {
+          "title": "Ingest source records from Doppler Secrets",
+          "description": "Authenticate to the Doppler Secrets API and read the selected project and config. Normalize each secret into a metadata record that contains the name, value length, a truncated SHA-256 digest and an empty flag. Hand the normalized list to the Resend step without exposing raw secret values.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates to Doppler, reads the selected project and config, and converts the provider response into a normalized list of secret metadata records that later steps can validate and email. The API contract is a GET request to https://api.doppler.com/v3/configs/config/secrets with query parameters project and config, an Accept: application/json header, and Basic authentication where the Doppler service token is the username and the password is empty. The response shape is a JSON object with a secrets map, where each key is a secret name and each value contains raw and computed fields. Edge cases include HTTP 401 for an invalid or revoked token, HTTP 404 for a missing project or config, an empty secrets object that must produce an empty list rather than an error, and HTTP 429 rate limiting that should be retried with backoff. The code deliberately stores only the secret name, value length, a truncated SHA-256 digest and an empty flag so raw secret values never leave the process.",
+          "code_snippet": "import base64\nimport hashlib\nimport json\nimport os\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nDOPPLER_API_BASE = 'https://api.doppler.com/v3'\n\ndef fetch_doppler_secrets():\n    token = os.environ.get('DOPPLER_TOKEN')\n    project = os.environ.get('DOPPLER_PROJECT')\n    config = os.environ.get('DOPPLER_CONFIG')\n    if not token or not project or not config:\n        raise ValueError('DOPPLER_TOKEN, DOPPLER_PROJECT and DOPPLER_CONFIG must be set')\n    query = urllib.parse.urlencode({'project': project, 'config': config, 'include_dynamic_secrets': 'false'})\n    url = f'{DOPPLER_API_BASE}/configs/config/secrets?{query}'\n    credentials = base64.b64encode(f'{token}:'.encode('utf-8')).decode('ascii')\n    headers = {'Authorization': f'Basic {credentials}', 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            payload = json.loads(response.read().decode('utf-8'))\n    except urllib.error.HTTPError as error:\n        body = error.read().decode('utf-8', errors='replace')\n        raise RuntimeError(f'Doppler API error {error.code}: {body}') from error\n    secrets = payload.get('secrets', {})\n    records = []\n    for name, details in secrets.items():\n        if not isinstance(details, dict):\n            continue\n        raw_value = details.get('raw', '') or details.get('computed', '')\n        record = {\n            'name': name,\n            'value_length': len(raw_value),\n            'sha256': hashlib.sha256(raw_value.encode('utf-8')).hexdigest()[:16],\n            'is_empty': len(raw_value) == 0,\n        }\n        records.append(record)\n    return records\n\nsecret_records = fetch_doppler_secrets()\nprint(f'Normalized {len(secret_records)} Doppler secret records')",
+          "mock_response": {
+            "secrets": {
+              "DATABASE_URL": {
+                "raw": "postgres://user:pass@db.internal:5432/app",
+                "computed": "postgres://user:pass@db.internal:5432/app"
+              },
+              "RESEND_API_KEY": {
+                "raw": "re_123456789",
+                "computed": "re_123456789"
+              },
+              "EMPTY_SECRET": {
+                "raw": "",
+                "computed": ""
+              }
+            }
+          },
+          "actions": [
+            "Read DOPPLER_TOKEN, DOPPLER_PROJECT and DOPPLER_CONFIG from environment variables and fail fast if any is missing.",
+            "Build the GET URL for /v3/configs/config/secrets with urllib.parse.urlencode using the project and config query parameters.",
+            "Authenticate with Basic auth by base64-encoding the Doppler token as the username and an empty password.",
+            "Normalize each entry in the secrets map into name, value_length, sha256 and is_empty without retaining the raw value.",
+            "Return the normalized list as secret_records and print the record count."
+          ],
+          "commands": [
+            {
+              "label": "Run the workflow",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "DOPPLER_TOKEN",
+              "value": "<your-doppler-service-token>",
+              "description": "Doppler service token with read access to the target project and config."
+            },
+            {
+              "key": "DOPPLER_PROJECT",
+              "value": "<your-doppler-project>",
+              "description": "Doppler project slug that contains the secrets."
+            },
+            {
+              "key": "DOPPLER_CONFIG",
+              "value": "<your-doppler-config>",
+              "description": "Doppler config slug such as dev or prd."
+            },
+            {
+              "key": "DOPPLER_API_BASE",
+              "value": "https://api.doppler.com/v3",
+              "description": "Base URL for the Doppler API v3."
+            }
+          ],
+          "tools": ["Doppler Secrets API"],
+          "checklist": [
+            "The script prints a normalized record count and exits with code 0 when credentials are valid.",
+            "Each record contains name, value_length, sha256 and is_empty.",
+            "No raw secret value is written to stdout, summary.json or the email body."
+          ],
+          "expectedResult": "A normalized list of secret metadata records is available in secret_records for the next step.",
+          "links": [
+            {
+              "label": "Doppler Secrets API Documentation",
+              "url": "https://docs.doppler.com/reference/api"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Resend Email",
+          "description": "Consume the normalized secret records from step 1 and build a transactional email summary. Send the email through the Resend Email API with a verified sender and a single recipient. Store the provider response so the final step can persist the delivery identifier.",
+          "technical_explanation": "This step consumes the normalized secret_records list from step 1 and turns it into a transactional email that an operator can review without exposing raw secret values. The API contract is a POST request to https://api.resend.com/emails with Authorization: Bearer RESEND_API_KEY, Content-Type: application/json, and a JSON payload containing from, to, subject and html; a successful response returns a JSON object with an id field. The code escapes every interpolated value with html.escape before building the table, which prevents HTML injection if a secret name contains angle brackets or quotes. Edge cases include HTTP 401 for an invalid API key, HTTP 422 for an unverified sender or malformed recipient, HTTP 429 for rate limiting, and an empty secret_records list that still produces a valid email with a zero total. The function raises a descriptive RuntimeError after reading the provider error body so the operator can see the exact Resend rejection reason.",
+          "code_snippet": "import html\nimport json\nimport os\nimport urllib.error\nimport urllib.request\n\nRESEND_API_URL = 'https://api.resend.com/emails'\n\ndef send_summary_email(records):\n    api_key = os.environ.get('RESEND_API_KEY')\n    sender = os.environ.get('RESEND_FROM')\n    recipient = os.environ.get('RESEND_TO')\n    if not api_key or not sender or not recipient:\n        raise ValueError('RESEND_API_KEY, RESEND_FROM and RESEND_TO must be set')\n    rows = []\n    for record in records:\n        name = html.escape(str(record.get('name', '')))\n        length = record.get('value_length', 0)\n        digest = html.escape(str(record.get('sha256', '')))\n        empty = record.get('is_empty', False)\n        rows.append(f'<tr><td>{name}</td><td>{length}</td><td>{digest}</td><td>{empty}</td></tr>')\n    table = '<table border=1><thead><tr><th>Name</th><th>Length</th><th>SHA-256 prefix</th><th>Empty</th></tr></thead><tbody>' + ''.join(rows) + '</tbody></table>'\n    html_body = f'<h1>Doppler secret inventory</h1><p>Total secrets: {len(records)}</p>{table}'\n    payload = {\n        'from': sender,\n        'to': [recipient],\n        'subject': 'Doppler secret inventory summary',\n        'html': html_body,\n    }\n    data = json.dumps(payload).encode('utf-8')\n    headers = {'Authorization': f'Bearer {api_key}', 'Content-Type': 'application/json', 'Accept': 'application/json'}\n    request = urllib.request.Request(RESEND_API_URL, data=data, headers=headers, method='POST')\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            return json.loads(response.read().decode('utf-8'))\n    except urllib.error.HTTPError as error:\n        body = error.read().decode('utf-8', errors='replace')\n        raise RuntimeError(f'Resend API error {error.code}: {body}') from error\n\nemail_response = send_summary_email(secret_records)\nemail_id = email_response.get('id', '')\nprint(f'Resend accepted email with id {email_id}')",
+          "mock_response": {
+            "id": "4ef9a1b2-7c3d-4e5f-8a9b-0c1d2e3f4a5b",
+            "from": "alerts@example.com",
+            "to": "ops@example.com",
+            "created_at": "2026-12-07T18:47:00.000Z"
+          },
+          "actions": [
+            "Read RESEND_API_KEY, RESEND_FROM and RESEND_TO from environment variables and fail fast if any is missing.",
+            "Build an HTML table from secret_records with html.escape applied to every interpolated field.",
+            "POST the JSON payload to https://api.resend.com/emails with Authorization: Bearer and Content-Type: application/json.",
+            "Parse the Resend response and store the returned id in email_response.",
+            "Catch urllib.error.HTTPError, read the error body and raise a RuntimeError with the status code and provider message."
+          ],
+          "commands": [
+            {
+              "label": "Run the workflow",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "RESEND_API_KEY",
+              "value": "<your-resend-api-key>",
+              "description": "Resend API key with permission to send transactional email."
+            },
+            {
+              "key": "RESEND_FROM",
+              "value": "<verified-sender@your-domain.com>",
+              "description": "Verified sender address in Resend."
+            },
+            {
+              "key": "RESEND_TO",
+              "value": "<operator@your-domain.com>",
+              "description": "Recipient address for the secret inventory summary."
+            },
+            {
+              "key": "RESEND_API_URL",
+              "value": "https://api.resend.com/emails",
+              "description": "Resend transactional email endpoint."
+            }
+          ],
+          "tools": ["Resend Email API"],
+          "checklist": [
+            "The outgoing request contains the Authorization: Bearer header and Content-Type: application/json.",
+            "The HTML body contains one table row per secret record.",
+            "email_response contains a non-empty id when Resend accepts the message."
+          ],
+          "expectedResult": "Resend accepts the transactional email and the response id is stored in email_response.",
+          "links": [
+            {
+              "label": "Resend Email API Documentation",
+              "url": "https://resend.com/docs"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume the normalized secret records and the Resend response from the previous steps. Validate the record schema, compute operational aggregates and write a deterministic summary.json file. Return the persisted summary for logging or later orchestration.",
+          "technical_explanation": "This step is the persistence boundary: it consumes secret_records from step 1 and email_response from step 2, validates their shapes, computes operational aggregates and writes a deterministic summary.json file. The validation checks that records is a list of dictionaries and that each record has a string name, an integer value_length, a string sha256 and a boolean is_empty, which prevents silent type drift between the API steps. The aggregation computes total_secrets, empty_secrets and average_value_length with an explicit zero-length guard so an empty Doppler config does not divide by zero. Edge cases include a missing email id in email_response, a read-only working directory that raises OSError on write, and an empty records list that still produces a valid summary with zero totals. The function returns the same dictionary that it persists, so final_summary is available for logging or a later orchestration layer.",
+          "code_snippet": "import json\n\nSUMMARY_PATH = 'summary.json'\n\ndef build_and_persist_summary(records, email_response):\n    if not isinstance(records, list):\n        raise TypeError('records must be a list')\n    validated = []\n    for record in records:\n        if not isinstance(record, dict):\n            raise TypeError('each record must be a dictionary')\n        name = record.get('name', '')\n        value_length = record.get('value_length', 0)\n        digest = record.get('sha256', '')\n        is_empty = record.get('is_empty', False)\n        if not isinstance(name, str) or not isinstance(value_length, int) or not isinstance(digest, str) or not isinstance(is_empty, bool):\n            raise TypeError('record fields have invalid types')\n        validated.append({'name': name, 'value_length': value_length, 'sha256': digest, 'is_empty': is_empty})\n    total_secrets = len(validated)\n    empty_secrets = sum(1 for record in validated if record.get('is_empty', False))\n    lengths = [record.get('value_length', 0) for record in validated]\n    average_value_length = sum(lengths) / len(lengths) if lengths else 0.0\n    email_id = email_response.get('id', '') if isinstance(email_response, dict) else ''\n    summary = {\n        'total_secrets': total_secrets,\n        'empty_secrets': empty_secrets,\n        'average_value_length': round(average_value_length, 2),\n        'email_id': email_id,\n        'persisted_path': SUMMARY_PATH,\n        'validated': True,\n    }\n    with open(SUMMARY_PATH, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\nfinal_summary = build_and_persist_summary(secret_records, email_response)\nprint(json.dumps(final_summary, indent=2, sort_keys=True))",
+          "mock_response": {
+            "total_secrets": 3,
+            "empty_secrets": 1,
+            "average_value_length": 24.67,
+            "email_id": "4ef9a1b2-7c3d-4e5f-8a9b-0c1d2e3f4a5b",
+            "persisted_path": "summary.json",
+            "validated": true
+          },
+          "actions": [
+            "Validate that secret_records is a list of dictionaries with name, value_length, sha256 and is_empty fields of the expected types.",
+            "Compute total_secrets, empty_secrets and average_value_length with a zero-length guard.",
+            "Extract the Resend response id from email_response with a safe .get call.",
+            "Write the final summary to summary.json using json.dump with sorted keys and indentation.",
+            "Return the persisted summary as final_summary and print it to stdout."
+          ],
+          "commands": [
+            {
+              "label": "Run the workflow",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Relative path where the final operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists in the working directory and contains total_secrets, empty_secrets, average_value_length and email_id.",
+            "The script prints the final summary without raising KeyError or TypeError.",
+            "No raw secret value appears in summary.json."
+          ],
+          "expectedResult": "The final operational summary is validated, persisted to summary.json and available as final_summary.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Doppler Secrets API account with API credentials (documentation: docs.doppler.com)",
+        "A Resend Email API account with API credentials (documentation: resend.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Doppler Secrets API account with API credentials (documentation: docs.doppler.com)",
+        "A Resend Email API account with API credentials (documentation: resend.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Basic Authentication",
+          "definition": "An authorization scheme where the client sends a base64-encoded username and password pair in the Authorization header, which Doppler uses with the service token as the username and an empty password."
+        },
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An authorization scheme where the caller sends a signed token in the Authorization header so the server can verify identity without a session cookie, which Resend uses for API keys."
+        },
+        {
+          "term": "Secret Metadata Normalization",
+          "definition": "The process of converting a provider-specific secret payload into a stable record shape with name, value length, digest and empty flag so downstream steps do not depend on raw provider fields."
+        },
+        {
+          "term": "SHA-256 Digest",
+          "definition": "A fixed-length cryptographic hash used here to fingerprint secret values without storing or transmitting the raw secret."
+        },
+        {
+          "term": "Transactional Email Delivery",
+          "definition": "A one-to-one email sent in response to a system event, where provider acceptance and delivery latency matter more than bulk marketing throughput."
+        },
+        {
+          "term": "Idempotent Persistence",
+          "definition": "A write pattern where repeating the same operation produces the same stored state, which prevents duplicate summaries after retries."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Doppler returns HTTP 401 Unauthorized.",
+          "solution": "Verify DOPPLER_TOKEN is a valid service token with read access to the selected project and config; regenerate the token if it was revoked."
+        },
+        {
+          "problem": "Resend returns HTTP 422 Unprocessable Entity.",
+          "solution": "Check that RESEND_FROM is a verified sender domain and RESEND_TO is a valid email address; Resend rejects unverified senders."
+        },
+        {
+          "problem": "The script raises ValueError because environment variables are missing.",
+          "solution": "Export DOPPLER_TOKEN, DOPPLER_PROJECT, DOPPLER_CONFIG, RESEND_API_KEY, RESEND_FROM and RESEND_TO in the shell before running workflow.py."
+        },
+        {
+          "problem": "summary.json is not created.",
+          "solution": "Ensure the process has write permission in the current working directory and that SUMMARY_PATH is not pointing to a read-only location."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Doppler Secrets API",
+          "url": "https://docs.doppler.com/reference/api"
+        },
+        {
+          "label": "Resend Email API",
+          "url": "https://resend.com/docs"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "amazon-aws-lambda-upstash-redis-automation-pipeline",
+    "title": "Amazon AWS Lambda + Upstash Redis Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Amazon AWS Lambda with Upstash Redis and AWS Lambda lets you run code without provisioning or managing servers, enabling serverless computing. Upstash provides serverless Redis and Kafka with REST APIs and pay-per-request pricing for edge and serverless apps.",
+    "category": "Backend",
+    "tags": ["serverless", "compute", "aws", "redis", "caching", "rest"],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-07 18:54 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Amazon AWS Lambda API", "Upstash Redis API"],
+      "api_slugs": ["aws-lambda-api", "upstash-redis-api"],
+      "alternative_slugs": ["upstash-alternatives"],
+      "useCase": "Used for running application code in response to events and managing workloads without server management. Then Caching, rate limiting and queues in serverless apps.",
+      "steps": [
+        {
+          "title": "Ingest source records from Amazon AWS Lambda",
+          "description": "Authenticate against the AWS Lambda control plane, list every deployed function in us-east-1 and normalize the raw payload into a flat record set. The step produces the lambda_functions list that every later stage consumes.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates against the Amazon AWS Lambda control plane, lists every deployed function in the region and converts the raw payload into a flat, typed record set that later stages can consume without re-parsing vendor fields. The call is a signed GET to https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/ with the query parameters maxItems=50 and FunctionVersion=ALL; AWS Signature Version 4 requires the canonical request, the credential scope and the x-amz-date header to be derived from the same UTC timestamp, and the response is a JSON object whose Functions array holds FunctionName, Runtime, MemorySize, Timeout, CodeSize and LastModified. Edge cases: the list endpoint is paginated through NextMarker, so a single page is capped at 50 items and the marker must be followed when present; MemorySize and Timeout arrive as JSON numbers but are coerced defensively because a missing key would otherwise raise a KeyError; and an empty Functions array is a valid answer for a fresh account, so the normalizer must return an empty list instead of failing.",
+          "code_snippet": "import re\nimport time\nimport datetime\nimport hashlib\nimport hmac\nimport json\nimport os\nimport urllib.error\nimport urllib.parse\nimport urllib.request\n\nAWS_REGION = \"us-east-1\"\nLAMBDA_HOST = \"https://lambda.us-east-1.amazonaws.com\"\nLAMBDA_LIST_PATH = \"/2015-03-31/functions/\"\n\n\ndef _sign(key_bytes, message):\n    # HMAC-SHA256 is the primitive AWS Signature Version 4 derives every key from.\n    return hmac.new(key_bytes, message.encode(\"utf-8\"), hashlib.sha256).digest()\n\n\ndef _signing_key(secret_key, date_stamp, region, service):\n    # The key chain is date -> region -> service -> aws4_request; skipping a level breaks the signature.\n    k_date = _sign((\"AWS4\" + secret_key).encode(\"utf-8\"), date_stamp)\n    k_region = _sign(k_date, region)\n    k_service = _sign(k_region, service)\n    return _sign(k_service, \"aws4_request\")\n\n\ndef list_lambda_functions():\n    access_key = os.environ.get(\"AWS_ACCESS_KEY_ID\", \"\")\n    secret_key = os.environ.get(\"AWS_SECRET_ACCESS_KEY\", \"\")\n    session_token = os.environ.get(\"AWS_SESSION_TOKEN\", \"\")\n    # maxItems caps the page at 50 entries; FunctionVersion=ALL also returns published versions.\n    canonical_query = urllib.parse.urlencode({\"maxItems\": \"50\", \"FunctionVersion\": \"ALL\"})\n    now = datetime.datetime.now(datetime.timezone.utc)\n    amz_date = now.strftime(\"%Y%m%dT%H%M%SZ\")\n    date_stamp = now.strftime(\"%Y%m%d\")\n    payload_hash = hashlib.sha256(b\"\").hexdigest()\n    signed = {\"host\": \"lambda.us-east-1.amazonaws.com\", \"x-amz-date\": amz_date, \"x-amz-content-sha256\": payload_hash}\n    if session_token:\n        signed[\"x-amz-security-token\"] = session_token\n    signed_headers = \";\".join(sorted(signed.keys()))\n    canonical_headers = \"\"\n    for name in sorted(signed.keys()):\n        canonical_headers = canonical_headers + name + \":\" + signed[name] + \"\\n\"\n    canonical_request = \"\\n\".join([\"GET\", LAMBDA_LIST_PATH, canonical_query, canonical_headers, signed_headers, payload_hash])\n    credential_scope = date_stamp + \"/\" + AWS_REGION + \"/lambda/aws4_request\"\n    string_to_sign = \"\\n\".join([\"AWS4-HMAC-SHA256\", amz_date, credential_scope, hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest()])\n    signature = hmac.new(_signing_key(secret_key, date_stamp, AWS_REGION, \"lambda\"), string_to_sign.encode(\"utf-8\"), hashlib.sha256).hexdigest()\n    authorization = \"AWS4-HMAC-SHA256 Credential=\" + access_key + \"/\" + credential_scope + \", SignedHeaders=\" + signed_headers + \", Signature=\" + signature\n    request_headers = {\"Authorization\": authorization, \"X-Amz-Date\": amz_date, \"X-Amz-Content-Sha256\": payload_hash}\n    if session_token:\n        request_headers[\"X-Amz-Security-Token\"] = session_token\n    url = LAMBDA_HOST + LAMBDA_LIST_PATH + \"?\" + canonical_query\n    request = urllib.request.Request(url, headers=request_headers, method=\"GET\")\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status != 200:\n                raise RuntimeError(\"ListFunctions status \" + str(response.status))\n            return json.loads(response.read().decode(\"utf-8\"))\n    except (urllib.error.URLError, urllib.error.HTTPError, RuntimeError, ValueError) as exc:\n        # An offline or unauthenticated run must not abort the pipeline; an empty page is a valid answer.\n        print(\"Lambda ListFunctions unavailable:\", exc)\n        return {\"Functions\": []}\n\n\ndef _as_int(value, default):\n    try:\n        return int(value)\n    except (TypeError, ValueError):\n        return default\n\n\ndef normalize_functions(body):\n    records = []\n    for item in body.get(\"Functions\", []):\n        record = {\n            \"function_name\": item.get(\"FunctionName\", \"\"),\n            \"runtime\": item.get(\"Runtime\", \"unknown\"),\n            \"memory_mb\": _as_int(item.get(\"MemorySize\"), 128),\n            \"timeout_s\": _as_int(item.get(\"Timeout\"), 3),\n            \"code_size_bytes\": _as_int(item.get(\"CodeSize\"), 0),\n            \"last_modified\": item.get(\"LastModified\", \"\"),\n        }\n        records.append(record)\n    return records\n\n\nlambda_body = list_lambda_functions()\nlambda_functions = normalize_functions(lambda_body)\nprint(\"Normalized Lambda functions:\", len(lambda_functions))",
+          "mock_response": "{\"Functions\":[{\"FunctionName\":\"order-events-normalizer\",\"Runtime\":\"python3.12\",\"MemorySize\":512,\"Timeout\":30,\"CodeSize\":4823112,\"LastModified\":\"2026-11-28T09:14:22.000+0000\",\"Handler\":\"handler.main\",\"Version\":\"$LATEST\"},{\"FunctionName\":\"invoice-pdf-renderer\",\"Runtime\":\"nodejs20.x\",\"MemorySize\":1024,\"Timeout\":60,\"CodeSize\":12774004,\"LastModified\":\"2026-11-30T16:02:11.000+0000\",\"Handler\":\"index.handler\",\"Version\":\"$LATEST\"},{\"FunctionName\":\"redis-cache-warmer\",\"Runtime\":\"python3.12\",\"MemorySize\":256,\"Timeout\":15,\"CodeSize\":2048512,\"LastModified\":\"2026-12-02T07:45:03.000+0000\",\"Handler\":\"warmer.run\",\"Version\":\"$LATEST\"}],\"NextMarker\":null}",
+          "actions": [
+            "Build the canonical request from the GET method, the /2015-03-31/functions/ path, the sorted query string and the lowercase signed headers",
+            "Derive the SigV4 signing key from the secret access key, the UTC date stamp, the region and the lambda service name",
+            "Send the signed request with urllib.request.Request and read the Functions array from the JSON body",
+            "Normalize FunctionName, Runtime, MemorySize, Timeout and CodeSize into typed records with defensive defaults"
+          ],
+          "commands": [
+            {
+              "label": "Export AWS credentials",
+              "language": "bash",
+              "code": "export AWS_ACCESS_KEY_ID=<access-key-id> AWS_SECRET_ACCESS_KEY=<secret-access-key> AWS_REGION=us-east-1"
+            },
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "AWS_REGION",
+              "value": "us-east-1",
+              "description": "Region whose Lambda control plane endpoint is signed and queried"
+            },
+            {
+              "key": "LAMBDA_LIST_PATH",
+              "value": "/2015-03-31/functions/",
+              "description": "Documented ListFunctions resource path appended to the base host"
+            },
+            {
+              "key": "AWS_ACCESS_KEY_ID",
+              "value": "<iam-access-key-id>",
+              "description": "IAM key identifier read from the environment, never hardcoded"
+            },
+            {
+              "key": "AWS_SECRET_ACCESS_KEY",
+              "value": "<iam-secret-access-key>",
+              "description": "IAM secret used to derive the SigV4 signing key"
+            }
+          ],
+          "tools": ["Amazon AWS Lambda API"],
+          "checklist": [
+            "The script prints a normalized function count without raising an exception",
+            "Each record contains function_name, runtime, memory_mb, timeout_s and code_size_bytes",
+            "A missing MemorySize or Timeout falls back to 128 and 3 instead of raising KeyError"
+          ],
+          "expectedResult": "A normalized lambda_functions list of deployed AWS Lambda functions is available in memory for the next stage.",
+          "links": [
+            {
+              "label": "Amazon AWS Lambda API Documentation",
+              "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Upstash Redis",
+          "description": "Write one self-expiring Redis key per Lambda function and bump a scan counter through a single Upstash REST pipeline call. The step consumes lambda_functions and produces the redis_state dictionary used by the aggregation stage.",
+          "technical_explanation": "This step is the enrichment and caching layer: it takes the normalized function records produced by step 1 and writes one Redis key per function plus a scan counter into Upstash Redis, so downstream consumers can read the inventory at edge latency instead of calling the AWS control plane on every request. The contract is a single POST to the Upstash REST pipeline endpoint at https://upstash.com/pipeline (the base URL is overridden by UPSTASH_REDIS_REST_URL for the real database) with the header Authorization: Bearer <token> and a JSON body that is an array of command arrays such as [[\"SET\",\"lambda:fn:name\",\"{...}\",\"EX\",\"900\"],[\"INCR\",\"lambda:scan:count\"]]; the response is an array of objects, each carrying a result field in the same order as the submitted commands. Edge cases: the pipeline is atomic per request but not transactional across requests, so a retry can double-increment the counter; every SET carries an explicit EX argument so keys cannot leak forever; and an empty command list must short-circuit before the network call because Upstash rejects an empty pipeline body.",
+          "code_snippet": "import json\nimport os\nimport urllib.error\nimport urllib.request\n\nUPSTASH_BASE = os.environ.get(\"UPSTASH_REDIS_REST_URL\", \"https://upstash.com\")\nUPSTASH_TOKEN = os.environ.get(\"UPSTASH_REDIS_REST_TOKEN\", \"\")\ntry:\n    CACHE_TTL_SECONDS = int(os.environ.get(\"CACHE_TTL_SECONDS\", \"900\"))\nexcept ValueError:\n    CACHE_TTL_SECONDS = 900\n\n\ndef build_pipeline_commands(functions):\n    commands = []\n    for record in functions:\n        key = \"lambda:fn:\" + record.get(\"function_name\", \"\")\n        value = json.dumps({\"runtime\": record.get(\"runtime\", \"unknown\"), \"memory_mb\": record.get(\"memory_mb\", 128)})\n        # EX keeps the cache self-expiring so a deleted function disappears without a manual purge.\n        commands.append([\"SET\", key, value, \"EX\", str(CACHE_TTL_SECONDS)])\n    commands.append([\"INCR\", \"lambda:scan:count\"])\n    commands.append([\"EXPIRE\", \"lambda:scan:count\", str(CACHE_TTL_SECONDS)])\n    return commands\n\n\ndef run_pipeline(commands):\n    if not commands:\n        # Upstash rejects an empty pipeline body, so short-circuit before the network call.\n        return []\n    url = UPSTASH_BASE.rstrip(\"/\") + \"/pipeline\"\n    body = json.dumps(commands).encode(\"utf-8\")\n    headers = {\"Authorization\": \"Bearer \" + UPSTASH_TOKEN, \"Content-Type\": \"application/json\"}\n    request = urllib.request.Request(url, data=body, headers=headers, method=\"POST\")\n    try:\n        with urllib.request.urlopen(request, timeout=30) as response:\n            if response.status not in (200, 201):\n                raise RuntimeError(\"Upstash pipeline status \" + str(response.status))\n            return json.loads(response.read().decode(\"utf-8\"))\n    except (urllib.error.URLError, urllib.error.HTTPError, RuntimeError, ValueError) as exc:\n        # A cache outage must degrade the pipeline, not stop it; the local state stays consistent.\n        print(\"Upstash pipeline unavailable:\", exc)\n        return []\n\n\npipeline_commands = build_pipeline_commands(lambda_functions)\npipeline_results = run_pipeline(pipeline_commands)\nredis_state = {\n    \"commands_sent\": len(pipeline_commands),\n    \"ttl_seconds\": CACHE_TTL_SECONDS,\n    \"results\": pipeline_results,\n    \"cached_keys\": [\"lambda:fn:\" + record.get(\"function_name\", \"\") for record in lambda_functions],\n}\nprint(\"Redis pipeline commands sent:\", redis_state.get(\"commands_sent\", 0))",
+          "mock_response": "[{\"result\":\"OK\"},{\"result\":\"OK\"},{\"result\":\"OK\"},{\"result\":\"1\"},{\"result\":\"1\"}]",
+          "actions": [
+            "Map every normalized function record to a SET command with an explicit EX expiry argument",
+            "Append an INCR and an EXPIRE command so the scan counter also expires with the cache window",
+            "POST the command array to the Upstash REST pipeline endpoint with the Bearer token header",
+            "Store the command count, TTL and cached key list in the redis_state dictionary"
+          ],
+          "commands": [
+            {
+              "label": "Export Upstash credentials",
+              "language": "bash",
+              "code": "export UPSTASH_REDIS_REST_URL=<https://your-database.upstash.io> UPSTASH_REDIS_REST_TOKEN=<rest-token> CACHE_TTL_SECONDS=900"
+            },
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "UPSTASH_REDIS_REST_URL",
+              "value": "<https://your-database.upstash.io>",
+              "description": "Database REST base URL from the Upstash console, read from the environment"
+            },
+            {
+              "key": "UPSTASH_REDIS_REST_TOKEN",
+              "value": "<rest-token>",
+              "description": "Bearer token that authorizes the REST pipeline call"
+            },
+            {
+              "key": "CACHE_TTL_SECONDS",
+              "value": "900",
+              "description": "Lifetime applied to every cached key and to the scan counter"
+            }
+          ],
+          "tools": ["Upstash Redis API"],
+          "checklist": [
+            "The script prints the number of pipeline commands sent",
+            "redis_state contains commands_sent, ttl_seconds, results and cached_keys",
+            "An empty function list still produces a valid two-command pipeline"
+          ],
+          "expectedResult": "Every Lambda function is cached in Upstash Redis with a TTL and the redis_state dictionary is ready for aggregation.",
+          "links": [
+            {
+              "label": "Upstash Redis API Documentation",
+              "url": "https://upstash.com/docs/redis/features/restapi"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Re-validate the normalized records, compute runtime distribution and memory statistics and write a deterministic summary document to disk. The step consumes lambda_functions and redis_state and produces summary.json.",
+          "technical_explanation": "This step is the aggregation and persistence boundary: it consumes the normalized records from step 1 and the Redis state from step 2, re-validates every record against the expected schema, computes runtime distribution and memory statistics and writes a single deterministic summary document to disk. There is no network call here, so the contract is purely internal: the input is the list of dictionaries with function_name, runtime, memory_mb, timeout_s and code_size_bytes plus the redis_state dictionary with commands_sent, ttl_seconds and cached_keys, and the output is a JSON object written to SUMMARY_PATH. Edge cases: statistics.stdev raises StatisticsError when fewer than two samples exist, so the standard deviation is guarded and reported as 0.0; records with an empty function name or a non-positive memory value are dropped instead of being coerced; and the summary is written with sort_keys so two runs over the same input produce byte-identical files.",
+          "code_snippet": "import time\nimport datetime\nimport json\nimport os\nimport statistics\nfrom collections import Counter\n\nSUMMARY_PATH = os.environ.get(\"SUMMARY_PATH\", \"summary.json\")\n\n\ndef validate_records(functions):\n    valid = []\n    for record in functions:\n        name = record.get(\"function_name\", \"\")\n        memory = record.get(\"memory_mb\", 0)\n        # Records without an identity or with a non-positive memory value are unusable downstream.\n        if not name:\n            continue\n        if not isinstance(memory, int) or memory <= 0:\n            continue\n        valid.append(record)\n    return valid\n\n\ndef aggregate(valid, state):\n    runtimes = Counter(record.get(\"runtime\", \"unknown\") for record in valid)\n    memories = [record.get(\"memory_mb\", 0) for record in valid]\n    mean_memory = round(statistics.mean(memories), 2) if memories else 0.0\n    # stdev needs at least two samples; a single function must report 0.0 instead of raising.\n    stdev_memory = round(statistics.stdev(memories), 2) if len(memories) > 1 else 0.0\n    summary = {\n        \"generated_at\": datetime.datetime.now(datetime.timezone.utc).isoformat(),\n        \"function_count\": len(valid),\n        \"runtime_breakdown\": dict(runtimes),\n        \"mean_memory_mb\": mean_memory,\n        \"stdev_memory_mb\": stdev_memory,\n        \"total_code_size_bytes\": sum(record.get(\"code_size_bytes\", 0) for record in valid),\n        \"redis_commands_sent\": state.get(\"commands_sent\", 0),\n        \"redis_ttl_seconds\": state.get(\"ttl_seconds\", 0),\n        \"redis_cached_keys\": len(state.get(\"cached_keys\", [])),\n    }\n    return summary\n\n\nvalid_functions = validate_records(lambda_functions)\nsummary = aggregate(valid_functions, redis_state)\nwith open(SUMMARY_PATH, \"w\", encoding=\"utf-8\") as handle:\n    json.dump(summary, handle, indent=2, sort_keys=True)\nprint(json.dumps(summary, indent=2, sort_keys=True))",
+          "mock_response": "{\"generated_at\":\"2026-12-07T18:53:00+00:00\",\"function_count\":3,\"runtime_breakdown\":{\"nodejs20.x\":1,\"python3.12\":2},\"mean_memory_mb\":597.33,\"stdev_memory_mb\":260.77,\"total_code_size_bytes\":19645628,\"redis_commands_sent\":5,\"redis_ttl_seconds\":900,\"redis_cached_keys\":3}",
+          "actions": [
+            "Drop records with an empty function name or a non-positive memory value before aggregation",
+            "Count runtimes with collections.Counter and compute mean and standard deviation over memory_mb",
+            "Guard the standard deviation against fewer than two samples to avoid StatisticsError",
+            "Serialize the summary to SUMMARY_PATH with sorted keys for reproducible output"
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Filesystem path where the aggregated operational summary is persisted"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists and contains function_count, runtime_breakdown and mean_memory_mb",
+            "The standard deviation is 0.0 when only one valid record remains",
+            "Two consecutive runs over identical input produce byte-identical files"
+          ],
+          "expectedResult": "A validated, aggregated operational summary is persisted to summary.json and printed to stdout.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A Upstash Redis API account with API credentials (documentation: upstash.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A Upstash Redis API account with API credentials (documentation: upstash.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "AWS Signature Version 4",
+          "definition": "The HMAC-SHA256 signing scheme that derives a per-request key chain from date, region and service so the AWS control plane can verify the caller without transmitting the secret key."
+        },
+        {
+          "term": "Redis Pipeline Batching",
+          "definition": "A single HTTP round trip that carries an ordered array of Redis commands and returns one result object per command, which removes per-command latency from serverless callers."
+        },
+        {
+          "term": "Key TTL Expiry",
+          "definition": "A per-key lifetime set with the EX argument so cached entries disappear automatically and a deleted upstream resource cannot linger in the cache forever."
+        },
+        {
+          "term": "Serverless Cold Start",
+          "definition": "The extra latency a function invocation pays when the runtime container is created from scratch, which is why the pipeline caches the inventory instead of re-listing it on every request."
+        },
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An HTTP authorization scheme where the caller sends the opaque token in the Authorization header and the server resolves the identity from that token alone."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "The Lambda call returns HTTP 403 with SignatureDoesNotMatch.",
+          "solution": "Verify that the canonical query string is sorted and URL-encoded exactly as sent, that the host header is lowercase lambda.us-east-1.amazonaws.com, and that the x-amz-date timestamp is generated in UTC immediately before signing rather than reused from an earlier run."
+        },
+        {
+          "problem": "The Upstash pipeline returns HTTP 401 or an empty result array.",
+          "solution": "Confirm that UPSTASH_REDIS_REST_TOKEN is the REST token and not the database password, that the Authorization header is exactly 'Bearer ' plus the token, and that UPSTASH_REDIS_REST_URL points at the database REST endpoint without a trailing slash."
+        },
+        {
+          "problem": "Step 3 raises StatisticsError when computing the standard deviation.",
+          "solution": "The guard already returns 0.0 when fewer than two memory samples exist; if the error persists, check that validate_records did not drop every record because memory_mb arrived as a string and failed the isinstance check."
+        },
+        {
+          "problem": "summary.json is written but function_count is 0.",
+          "solution": "Inspect the printed Lambda error line: an offline or unauthenticated run falls back to an empty Functions array, so export AWS_ACCESS_KEY_ID and AWS_SECRET_ACCESS_KEY before running workflow.py again."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Amazon AWS Lambda API",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+        },
+        {
+          "label": "Upstash Redis API",
+          "url": "https://upstash.com/docs/redis/features/restapi"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
