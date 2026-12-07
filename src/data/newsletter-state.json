@@ -6,7 +6,9 @@
       "investing-in-ai-promise-perils",
       "doordash-ai-orders-integration",
       "neil-stephenson-ai-future",
-      "postman-plugin-claude-code-build-mock-test-gate"
+      "postman-plugin-claude-code-build-mock-test-gate",
+      "agents-skills-tools-plugins-architecture",
+      "llm-evaluation-what-to-measure-score-automate"
     ],
     "apis": [
       "sendinblue-sms-api",
@@ -72,7 +74,11 @@
       "openai-embeddings-api",
       "openai-gpt-4-api",
       "microsoft-azure-cognitive-services-api",
-      "openai-dall-e-api"
+      "openai-dall-e-api",
+      "microsoft-graph-api",
+      "linear-graphql-api",
+      "github-rest-api",
+      "telegram-bot-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -138,29 +144,30 @@
       "sendinblue-email-google-gemini-automation-pipeline",
       "twilio-messaging-openai-batch-automation-pipeline",
       "twilio-messaging-ibm-watson-discovery-automation-pipeline",
-      "s3-static-site-publishing"
+      "s3-static-site-publishing",
+      "tinkr-weaviate-vector-automation-pipeline",
+      "tinkr-github-copilot-automation-pipeline",
+      "squarespace-tinkr-automation-pipeline",
+      "asset-backup-automation"
     ]
   },
-  "lastSentAt": "2026-12-02 01:38:45",
+  "lastSentAt": "2026-12-04 14:44:46",
   "pendingCampaign": {
-    "id": "205935442083710866",
-    "createdAt": "2026-12-04T14:42:23.908Z",
+    "id": "206223262333536200",
+    "createdAt": "2026-12-07T18:57:10.268Z",
     "slugs": {
-      "insights": [
-        "agents-skills-tools-plugins-architecture",
-        "llm-evaluation-what-to-measure-score-automate"
-      ],
+      "insights": [],
       "apis": [
-        "microsoft-graph-api",
-        "linear-graphql-api",
-        "github-rest-api",
-        "telegram-bot-api"
+        "discord-bot-api",
+        "salesforce-rest-api",
+        "zendesk-support-api",
+        "hubspot-crm-api"
       ],
       "workflows": [
-        "tinkr-weaviate-vector-automation-pipeline",
-        "tinkr-github-copilot-automation-pipeline",
-        "squarespace-tinkr-automation-pipeline",
-        "asset-backup-automation"
+        "amazon-aws-lambda-upstash-redis-automation-pipeline",
+        "doppler-secrets-resend-email-automation-pipeline",
+        "mapbox-maps-resend-email-automation-pipeline",
+        "store-locator-geocoding"
       ]
     }
   }
