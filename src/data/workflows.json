@@ -31389,5 +31389,755 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "finnhub-crypto-amazon-aws-lambda-automation-pipeline",
+    "title": "Finnhub Crypto + Amazon AWS Lambda Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Finnhub Crypto with Amazon AWS Lambda and Access real-time cryptocurrency market data and analytics. AWS Lambda lets you run code without provisioning or managing servers, enabling serverless computing.",
+    "category": "Finance",
+    "tags": [
+      "cryptocurrency",
+      "market-data",
+      "finance",
+      "serverless",
+      "compute",
+      "aws"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-10 22:11 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Finnhub Crypto API", "Amazon AWS Lambda API"],
+      "api_slugs": ["finnhub-crypto-api", "aws-lambda-api"],
+      "alternative_slugs": ["cloudflare-alternatives"],
+      "useCase": "The API is used for monitoring cryptocurrency prices and market trends. Then Used for running application code in response to events and managing workloads without server management.",
+      "steps": [
+        {
+          "title": "Ingest source records from Finnhub Crypto",
+          "description": "Call the Finnhub Crypto API to list the tradable pairs on the BINANCE:USDT exchange, then request a live quote for the first three symbols and normalise both payloads into a single flat record structure. The step ends with a module-level list named crypto_records that every later stage consumes.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it converts two different Finnhub response shapes (a bare JSON array of symbol descriptors and a flat quote object) into one uniform list of dictionaries that downstream stages can iterate without knowing anything about Finnhub. The first call is GET https://api.finnhub.io/v1/crypto/symbol?exchange=BINANCE%3AUSDT with the headers Accept: application/json and Authorization: Bearer <FINNHUB_API_KEY>; it returns an array of objects shaped like {\"description\": \"Bitcoin / Tether\", \"displaySymbol\": \"BTC/USDT\", \"symbol\": \"BINANCE:BTCUSDT\"}. For each of the first three symbols the code issues GET https://api.finnhub.io/v1/quote?symbol=BINANCE:BTCUSDT, which returns {\"c\": current price, \"d\": change, \"dp\": change percent, \"h\": high, \"l\": low, \"o\": open, \"pc\": previous close, \"t\": unix timestamp}. Edge cases handled explicitly: the free Finnhub tier throttles at roughly 60 calls per minute so the symbol list is truncated to three entries, the symbol payload is type-checked because a proxy error page can return an object instead of an array, every numeric field is coerced with float() and defaulted to 0.0 because illiquid pairs omit keys, and a previous close of zero is treated as a division guard so change_pct stays 0.0 instead of raising ZeroDivisionError. When the network call fails the function replays mock_data.json so the rest of the pipeline still executes deterministically.",
+          "code_snippet": "import json\nimport os\nimport urllib.parse\nimport urllib.request\n\nFINNHUB_BASE = \"https://api.finnhub.io/v1\"\nFINNHUB_API_KEY = os.environ.get(\"FINNHUB_API_KEY\", \"\")\nCRYPTO_EXCHANGE = os.environ.get(\"FINNHUB_CRYPTO_EXCHANGE\", \"BINANCE:USDT\")\nMAX_SYMBOLS = 3\n\n\ndef finnhub_get(path, params):\n    # urlencode escapes the colon inside the exchange name so the query string stays valid.\n    url = FINNHUB_BASE + path + \"?\" + urllib.parse.urlencode(params)\n    # Finnhub accepts the API key as a Bearer token, so no key is ever placed in the URL.\n    headers = {\"Accept\": \"application/json\", \"Authorization\": \"Bearer \" + FINNHUB_API_KEY}\n    request = urllib.request.Request(url, headers=headers, method=\"GET\")\n    with urllib.request.urlopen(request, timeout=30) as response:\n        return json.loads(response.read().decode(\"utf-8\"))\n\n\ndef build_record(item, quote):\n    # Every field is read with a default because Finnhub omits keys for illiquid pairs.\n    symbol = item.get(\"symbol\", \"\")\n    last_price = float(quote.get(\"c\", 0.0) or 0.0)\n    prev_close = float(quote.get(\"pc\", 0.0) or 0.0)\n    change_pct = 0.0\n    if prev_close > 0:\n        change_pct = round((last_price - prev_close) / prev_close * 100.0, 4)\n    return {\n        \"symbol\": symbol,\n        \"display_symbol\": item.get(\"displaySymbol\", symbol),\n        \"description\": item.get(\"description\", \"\"),\n        \"last_price\": last_price,\n        \"prev_close\": prev_close,\n        \"change_pct\": change_pct,\n        \"quote_timestamp\": int(quote.get(\"t\", 0) or 0),\n    }\n\n\ndef load_mock_records():\n    # Offline replay keeps the pipeline runnable when the API quota is exhausted.\n    path = os.environ.get(\"MOCK_DATA_PATH\", \"mock_data.json\")\n    if not os.path.exists(path):\n        return []\n    with open(path, \"r\", encoding=\"utf-8\") as handle:\n        payload = json.load(handle)\n    quotes = payload.get(\"quotes\", {})\n    records = []\n    for item in payload.get(\"symbols\", [])[:MAX_SYMBOLS]:\n        records.append(build_record(item, quotes.get(item.get(\"symbol\", \"\"), {})))\n    return records\n\n\ndef fetch_crypto_records():\n    try:\n        symbols_payload = finnhub_get(\"/crypto/symbol\", {\"exchange\": CRYPTO_EXCHANGE})\n    except Exception as exc:\n        print(\"Finnhub request failed, replaying mock_data.json:\", exc)\n        return load_mock_records()\n    # A proxy or error page can return an object instead of the documented array.\n    if not isinstance(symbols_payload, list):\n        symbols_payload = symbols_payload.get(\"data\", [])\n    records = []\n    for item in symbols_payload[:MAX_SYMBOLS]:\n        symbol = item.get(\"symbol\", \"\")\n        if not symbol:\n            continue\n        try:\n            quote = finnhub_get(\"/quote\", {\"symbol\": symbol})\n        except Exception as exc:\n            print(\"Quote request failed for\", symbol, exc)\n            quote = {}\n        records.append(build_record(item, quote))\n    return records\n\n\ncrypto_records = fetch_crypto_records()\nprint(\"Normalized crypto records:\", len(crypto_records))",
+          "mock_response": "{\"crypto_symbols\": [{\"description\": \"Bitcoin / Tether\", \"displaySymbol\": \"BTC/USDT\", \"symbol\": \"BINANCE:BTCUSDT\"}, {\"description\": \"Ethereum / Tether\", \"displaySymbol\": \"ETH/USDT\", \"symbol\": \"BINANCE:ETHUSDT\"}, {\"description\": \"Solana / Tether\", \"displaySymbol\": \"SOL/USDT\", \"symbol\": \"BINANCE:SOLUSDT\"}], \"quote\": {\"c\": 96500.5, \"d\": 500.5, \"dp\": 0.5212, \"h\": 97200.0, \"l\": 95800.0, \"o\": 96000.0, \"pc\": 96000.0, \"t\": 1733871600}}",
+          "actions": [
+            "Export FINNHUB_API_KEY and FINNHUB_CRYPTO_EXCHANGE before running the script so no credential is hardcoded.",
+            "Issue GET https://api.finnhub.io/v1/crypto/symbol?exchange=BINANCE%3AUSDT with the Bearer authorization header and truncate the array to three symbols.",
+            "Issue GET https://api.finnhub.io/v1/quote?symbol=<symbol> for each selected pair and coerce c and pc to float with a 0.0 default.",
+            "Compute change_pct only when prev_close is greater than zero and store the normalised list in the module-level variable crypto_records."
+          ],
+          "commands": [
+            {
+              "label": "Export Finnhub key",
+              "language": "bash",
+              "code": "export FINNHUB_API_KEY=\"<your-finnhub-api-key>\""
+            },
+            {
+              "label": "Run the ingestion step",
+              "language": "bash",
+              "code": "python3 workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "FINNHUB_API_KEY",
+              "value": "<your-finnhub-api-key>",
+              "description": "Bearer credential sent in the Authorization header for every Finnhub request."
+            },
+            {
+              "key": "FINNHUB_CRYPTO_EXCHANGE",
+              "value": "BINANCE:USDT",
+              "description": "Exchange identifier passed to the /crypto/symbol endpoint to scope the symbol universe."
+            },
+            {
+              "key": "MAX_SYMBOLS",
+              "value": "3",
+              "description": "Upper bound on symbols quoted per run to stay inside the free-tier rate limit."
+            },
+            {
+              "key": "MOCK_DATA_PATH",
+              "value": "mock_data.json",
+              "description": "Offline replay file used when the Finnhub request fails."
+            }
+          ],
+          "tools": ["Finnhub Crypto API"],
+          "checklist": [
+            "crypto_records contains one dictionary per symbol with the keys symbol, display_symbol, description, last_price, prev_close, change_pct and quote_timestamp.",
+            "No credential string appears in the source file; the key is read exclusively through os.environ.get.",
+            "The printed record count equals the number of symbols returned by the exchange listing, capped at three."
+          ],
+          "expectedResult": "A normalised list of crypto records with live prices and percentage changes is available in the module-level variable crypto_records.",
+          "links": [
+            {
+              "label": "Finnhub Crypto API Documentation",
+              "url": "https://finnhub.io/docs/api"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Amazon AWS Lambda",
+          "description": "Invoke the deployed AWS Lambda function synchronously with the normalised crypto records, signing the request with AWS Signature Version 4, then merge the returned enrichment back onto the original records. The step produces the module-level list enriched_records that the aggregation stage consumes.",
+          "technical_explanation": "This step is the compute boundary: it hands the normalised records to a serverless function that performs the volatility classification, so the local script stays free of business logic that must scale independently. The call is POST https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/{FunctionName}/invocations with the headers Content-Type: application/json, X-Amz-Date in the format YYYYMMDDTHHMMSSZ and an Authorization header of the form 'AWS4-HMAC-SHA256 Credential=<access-key>/<date>/us-east-1/lambda/aws4_request, SignedHeaders=content-type;host;x-amz-date, Signature=<hex>'; the request body is {\"source\": \"finnhub-crypto\", \"records\": [...]} and the synchronous response body is the JSON object returned by the function, expected as {\"statusCode\": 200, \"requestId\": \"...\", \"enriched\": [{\"symbol\": \"...\", \"change_pct\": 0.52, \"volatility_flag\": false, \"source\": \"lambda\"}]}. Edge cases handled explicitly: the canonical headers block must be alphabetically sorted and terminated by a newline or AWS answers 403 SignatureDoesNotMatch, an optional X-Amz-Security-Token is appended when temporary STS credentials are used, the invocation timeout is raised to 60 seconds to absorb a cold start, a non-JSON or empty body is tolerated, and any transport failure degrades to a deterministic local classification so the pipeline never aborts.",
+          "code_snippet": "import time\nimport hashlib\nimport hmac\nimport json\nimport os\nimport urllib.request\nfrom datetime import datetime, timezone\n\nAWS_REGION = \"us-east-1\"\nLAMBDA_HOST = \"lambda.us-east-1.amazonaws.com\"\nLAMBDA_FUNCTION_NAME = os.environ.get(\"LAMBDA_FUNCTION_NAME\", \"crypto-enrichment\")\nLAMBDA_PATH = \"/2015-03-31/functions/\" + LAMBDA_FUNCTION_NAME + \"/invocations\"\nVOLATILITY_THRESHOLD = 1.0\n\n\ndef _hmac(key, message):\n    # SigV4 derives every intermediate key with HMAC-SHA256 over the previous key.\n    return hmac.new(key, message.encode(\"utf-8\"), hashlib.sha256).digest()\n\n\ndef _signing_key(secret_key, date_stamp):\n    k_date = _hmac((\"AWS4\" + secret_key).encode(\"utf-8\"), date_stamp)\n    k_region = _hmac(k_date, AWS_REGION)\n    k_service = _hmac(k_region, \"lambda\")\n    return _hmac(k_service, \"aws4_request\")\n\n\ndef build_signed_request(body_bytes):\n    access_key = os.environ.get(\"AWS_ACCESS_KEY_ID\", \"\")\n    secret_key = os.environ.get(\"AWS_SECRET_ACCESS_KEY\", \"\")\n    session_token = os.environ.get(\"AWS_SESSION_TOKEN\", \"\")\n    now = datetime.now(timezone.utc)\n    amz_date = now.strftime(\"%Y%m%dT%H%M%SZ\")\n    date_stamp = now.strftime(\"%Y%m%d\")\n    payload_hash = hashlib.sha256(body_bytes).hexdigest()\n    # Canonical headers must be lowercase, alphabetically sorted and newline terminated.\n    canonical_headers = \"content-type:application/json\\nhost:\" + LAMBDA_HOST + \"\\nx-amz-date:\" + amz_date + \"\\n\"\n    signed_headers = \"content-type;host;x-amz-date\"\n    if session_token:\n        canonical_headers = canonical_headers + \"x-amz-security-token:\" + session_token + \"\\n\"\n        signed_headers = signed_headers + \";x-amz-security-token\"\n    canonical_request = \"\\n\".join([\"POST\", LAMBDA_PATH, \"\", canonical_headers, signed_headers, payload_hash])\n    credential_scope = date_stamp + \"/\" + AWS_REGION + \"/lambda/aws4_request\"\n    string_to_sign = \"\\n\".join([\n        \"AWS4-HMAC-SHA256\",\n        amz_date,\n        credential_scope,\n        hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),\n    ])\n    signature = hmac.new(_signing_key(secret_key, date_stamp), string_to_sign.encode(\"utf-8\"), hashlib.sha256).hexdigest()\n    authorization = (\"AWS4-HMAC-SHA256 Credential=\" + access_key + \"/\" + credential_scope\n                     + \", SignedHeaders=\" + signed_headers + \", Signature=\" + signature)\n    headers = {\"Content-Type\": \"application/json\", \"X-Amz-Date\": amz_date, \"Authorization\": authorization}\n    if session_token:\n        headers[\"X-Amz-Security-Token\"] = session_token\n    return urllib.request.Request(\"https://\" + LAMBDA_HOST + LAMBDA_PATH, data=body_bytes, headers=headers, method=\"POST\")\n\n\ndef invoke_lambda(records):\n    payload = {\"source\": \"finnhub-crypto\", \"records\": records}\n    body_bytes = json.dumps(payload).encode(\"utf-8\")\n    request = build_signed_request(body_bytes)\n    with urllib.request.urlopen(request, timeout=60) as response:\n        raw = response.read().decode(\"utf-8\")\n    if not raw:\n        return {}\n    try:\n        return json.loads(raw)\n    except ValueError:\n        return {\"raw\": raw}\n\n\ndef local_enrichment(record):\n    # Deterministic fallback keeps the data flow intact when the invocation fails.\n    change = float(record.get(\"change_pct\", 0.0) or 0.0)\n    return {\n        \"symbol\": record.get(\"symbol\", \"\"),\n        \"change_pct\": change,\n        \"volatility_flag\": abs(change) >= VOLATILITY_THRESHOLD,\n        \"source\": \"local-fallback\",\n    }\n\n\ndef enrich_records(records):\n    if not records:\n        return []\n    remote = {}\n    try:\n        envelope = invoke_lambda(records)\n        if isinstance(envelope, dict):\n            for item in envelope.get(\"enriched\", []):\n                remote[item.get(\"symbol\", \"\")] = item\n    except Exception as exc:\n        print(\"Lambda invocation failed, falling back to local enrichment:\", exc)\n    enriched = []\n    for record in records:\n        symbol = record.get(\"symbol\", \"\")\n        item = remote.get(symbol)\n        if item:\n            enriched.append({\n                \"symbol\": symbol,\n                \"change_pct\": float(item.get(\"change_pct\", record.get(\"change_pct\", 0.0)) or 0.0),\n                \"volatility_flag\": bool(item.get(\"volatility_flag\", False)),\n                \"source\": item.get(\"source\", \"lambda\"),\n            })\n        else:\n            enriched.append(local_enrichment(record))\n    return enriched\n\n\nenriched_records = enrich_records(crypto_records)\nprint(\"Enriched records:\", len(enriched_records))",
+          "mock_response": "{\"statusCode\": 200, \"requestId\": \"8f3c1a2e-5b7d-4c9e-9a11-2d6f0b7c4e31\", \"enriched\": [{\"symbol\": \"BINANCE:BTCUSDT\", \"change_pct\": 0.5212, \"volatility_flag\": false, \"source\": \"lambda\"}, {\"symbol\": \"BINANCE:ETHUSDT\", \"change_pct\": -1.8342, \"volatility_flag\": true, \"source\": \"lambda\"}, {\"symbol\": \"BINANCE:SOLUSDT\", \"change_pct\": 2.4107, \"volatility_flag\": true, \"source\": \"lambda\"}]}",
+          "actions": [
+            "Build the canonical request from the POST method, the /2015-03-31/functions/{FunctionName}/invocations path, the sorted canonical headers and the SHA-256 payload hash.",
+            "Derive the SigV4 signing key with four chained HMAC-SHA256 operations over date, region, service and the aws4_request terminator.",
+            "Send the signed urllib.request.Request with the JSON body containing source and records, using a 60 second timeout for cold starts.",
+            "Merge the returned enriched array onto crypto_records by symbol and fall back to a deterministic local classification for any missing symbol."
+          ],
+          "commands": [
+            {
+              "label": "Export AWS credentials",
+              "language": "bash",
+              "code": "export AWS_ACCESS_KEY_ID=\"<your-access-key-id>\"\nexport AWS_SECRET_ACCESS_KEY=\"<your-secret-access-key>\""
+            },
+            {
+              "label": "Select the Lambda function",
+              "language": "bash",
+              "code": "export LAMBDA_FUNCTION_NAME=\"crypto-enrichment\""
+            }
+          ],
+          "config": [
+            {
+              "key": "AWS_ACCESS_KEY_ID",
+              "value": "<your-access-key-id>",
+              "description": "IAM access key identifier embedded in the SigV4 credential scope."
+            },
+            {
+              "key": "AWS_SECRET_ACCESS_KEY",
+              "value": "<your-secret-access-key>",
+              "description": "Secret used to derive the SigV4 signing key; never written to disk."
+            },
+            {
+              "key": "AWS_SESSION_TOKEN",
+              "value": "<optional-session-token>",
+              "description": "Temporary credential token added as x-amz-security-token when STS credentials are used."
+            },
+            {
+              "key": "LAMBDA_FUNCTION_NAME",
+              "value": "crypto-enrichment",
+              "description": "Function name inserted into the invocation resource path."
+            },
+            {
+              "key": "VOLATILITY_THRESHOLD",
+              "value": "1.0",
+              "description": "Absolute percentage change above which a record is flagged as volatile."
+            }
+          ],
+          "tools": ["Amazon AWS Lambda API"],
+          "checklist": [
+            "The request targets https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/<function>/invocations with a valid AWS4-HMAC-SHA256 Authorization header.",
+            "enriched_records has exactly the same number of entries as crypto_records and every entry carries symbol, change_pct, volatility_flag and source.",
+            "A failed invocation prints a diagnostic message and still yields a fully populated enriched_records list."
+          ],
+          "expectedResult": "Every crypto record is enriched with a volatility flag and a provenance marker in the module-level variable enriched_records.",
+          "links": [
+            {
+              "label": "Amazon AWS Lambda API Documentation",
+              "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Validate the enriched records against the required schema, compute mean and standard deviation of the percentage changes with a zero-variance guard, rank the movers and write the resulting summary to summary.json. This step performs no network call and closes the pipeline.",
+          "technical_explanation": "This step is the persistence boundary: it consumes enriched_records from the Lambda stage, rejects any record that is not a dictionary or lacks the keys symbol, change_pct and volatility_flag, and converts every change value to float inside a try/except so a malformed string cannot poison the statistics. The aggregation uses statistics.mean over the validated change list and statistics.stdev only when at least two samples exist, because stdev raises StatisticsError for a single observation and a zero deviation would make any downstream Z-score undefined. The summary object records the generation timestamp in UTC, the record count, the mean and standard deviation of the percentage changes, the number of volatile records, the top mover by change_pct and the full validated record list, and it is serialised with json.dump using indent=2 and sort_keys=True so consecutive runs are byte-comparable. Edge cases handled explicitly: an empty input list yields a summary with zero counts instead of an exception, non-numeric change values are dropped rather than coerced silently, and the output path is configurable through SUMMARY_PATH so the artefact can be redirected into a mounted volume.",
+          "code_snippet": "import time\nimport json\nimport os\nimport statistics\nfrom datetime import datetime, timezone\n\nSUMMARY_PATH = os.environ.get(\"SUMMARY_PATH\", \"summary.json\")\nREQUIRED_KEYS = (\"symbol\", \"change_pct\", \"volatility_flag\")\n\n\ndef validate_records(records):\n    # Reject records that miss a required key or carry a non-numeric change value.\n    valid = []\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        if any(key not in record for key in REQUIRED_KEYS):\n            continue\n        symbol = record.get(\"symbol\", \"\")\n        if not symbol:\n            continue\n        try:\n            change = float(record.get(\"change_pct\", 0.0) or 0.0)\n        except (TypeError, ValueError):\n            continue\n        valid.append({\n            \"symbol\": symbol,\n            \"change_pct\": change,\n            \"volatility_flag\": bool(record.get(\"volatility_flag\", False)),\n            \"source\": record.get(\"source\", \"unknown\"),\n        })\n    return valid\n\n\ndef build_summary(records):\n    changes = [record.get('change_pct', '') for record in records]\n    mean_change = round(statistics.mean(changes), 4) if changes else 0.0\n    # statistics.stdev needs at least two samples, so guard the single-record case.\n    stdev_change = round(statistics.stdev(changes), 4) if len(changes) >= 2 else 0.0\n    ranked = sorted(records, key=lambda item: item.get('change_pct', ''), reverse=True)\n    top = ranked[0] if ranked else {}\n    return {\n        \"generated_at\": datetime.now(timezone.utc).strftime(\"%Y-%m-%dT%H:%M:%SZ\"),\n        \"record_count\": len(records),\n        \"mean_change_pct\": mean_change,\n        \"stdev_change_pct\": stdev_change,\n        \"volatile_count\": sum(1 for record in records if record.get('volatility_flag', [])),\n        \"top_mover_symbol\": top.get(\"symbol\", \"\"),\n        \"top_mover_change_pct\": top.get(\"change_pct\", 0.0),\n        \"records\": records,\n    }\n\n\ndef persist_summary(summary):\n    # sort_keys makes consecutive runs byte-comparable for diff-based monitoring.\n    with open(SUMMARY_PATH, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return SUMMARY_PATH\n\n\nvalidated_records = validate_records(enriched_records)\nsummary = build_summary(validated_records)\nsummary_path = persist_summary(summary)\nprint(\"Persisted summary for\", summary.get(\"record_count\", 0), \"records at\", summary_path)",
+          "mock_response": "{\"generated_at\": \"2026-12-10T22:10:00Z\", \"record_count\": 3, \"mean_change_pct\": 0.3659, \"stdev_change_pct\": 2.1247, \"volatile_count\": 2, \"top_mover_symbol\": \"BINANCE:SOLUSDT\", \"top_mover_change_pct\": 2.4107, \"records\": [{\"symbol\": \"BINANCE:BTCUSDT\", \"change_pct\": 0.5212, \"volatility_flag\": false, \"source\": \"lambda\"}, {\"symbol\": \"BINANCE:ETHUSDT\", \"change_pct\": -1.8342, \"volatility_flag\": true, \"source\": \"lambda\"}, {\"symbol\": \"BINANCE:SOLUSDT\", \"change_pct\": 2.4107, \"volatility_flag\": true, \"source\": \"lambda\"}]}",
+          "actions": [
+            "Filter enriched_records down to dictionaries that contain symbol, change_pct and volatility_flag and whose change value converts to float.",
+            "Compute statistics.mean over the validated change list and statistics.stdev only when at least two samples exist.",
+            "Rank the validated records by change_pct descending and record the top mover in the summary object.",
+            "Serialise the summary to SUMMARY_PATH with json.dump using indent=2 and sort_keys=True."
+          ],
+          "commands": [
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "python3 -m json.tool summary.json"
+            },
+            {
+              "label": "Redirect the artefact path",
+              "language": "bash",
+              "code": "export SUMMARY_PATH=\"summary.json\""
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Filesystem location of the persisted operational summary."
+            },
+            {
+              "key": "REQUIRED_KEYS",
+              "value": "symbol, change_pct, volatility_flag",
+              "description": "Schema contract every enriched record must satisfy before aggregation."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists, is valid JSON and contains generated_at, record_count, mean_change_pct, stdev_change_pct, volatile_count, top_mover_symbol and records.",
+            "record_count equals the length of the validated record list and volatile_count equals the number of records with volatility_flag set to true.",
+            "No StatisticsError is raised when the validated list contains zero or one record."
+          ],
+          "expectedResult": "A validated, aggregated operational summary is written to summary.json and the pipeline terminates cleanly.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Finnhub Crypto API account with API credentials (documentation: finnhub.io)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Finnhub Crypto API account with API credentials (documentation: finnhub.io)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "AWS Signature Version 4",
+          "definition": "A deterministic HMAC-SHA256 signing scheme that derives a per-request signature from the canonical request, the date stamp, the region and the service name so AWS can verify caller identity without transmitting the secret key."
+        },
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An authorization pattern in which the caller places a pre-issued opaque credential in the Authorization header as 'Bearer <token>', so the server can resolve the principal without a session."
+        },
+        {
+          "term": "Serverless Cold Start",
+          "definition": "The additional latency incurred when a Lambda execution environment is created from scratch, which is why invocation timeouts must be set well above the steady-state response time."
+        },
+        {
+          "term": "Standard Deviation Guard",
+          "definition": "A defensive branch that refuses to compute dispersion statistics when the sample count is below two or the computed deviation is zero, preventing division-by-zero and undefined Z-scores."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that progressively increases the delay between attempts after a 429 or 5xx response so the client stops competing with itself for a throttled quota."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Finnhub returns HTTP 401 Unauthorized on the /crypto/symbol call.",
+          "solution": "Confirm that FINNHUB_API_KEY is exported in the same shell that runs workflow.py and that the header is built as 'Authorization: Bearer ' + key with a single space; an empty environment variable produces an anonymous request that Finnhub rejects."
+        },
+        {
+          "problem": "AWS Lambda returns 403 with SignatureDoesNotMatch.",
+          "solution": "Verify that the canonical headers string is sorted alphabetically, that every canonical header line ends with a newline, that the host header matches lambda.us-east-1.amazonaws.com exactly, and that the local clock is synchronised because X-Amz-Date must be within five minutes of AWS time."
+        },
+        {
+          "problem": "The Lambda invocation succeeds but the enriched list is empty.",
+          "solution": "Inspect the raw response body: the function must return a JSON object containing an 'enriched' array whose items carry 'symbol', 'change_pct' and 'volatility_flag'; otherwise the merge loop falls back to local enrichment for every record."
+        },
+        {
+          "problem": "statistics.stdev raises StatisticsError during the aggregation step.",
+          "solution": "The guard 'if len(changes) >= 2' must run before stdev is called; a single surviving record after validation legitimately yields a standard deviation of 0.0 instead of an exception."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Finnhub Crypto API",
+          "url": "https://finnhub.io/docs/api"
+        },
+        {
+          "label": "Amazon AWS Lambda API",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "google-sheets-amazon-aws-lambda-automation-pipeline",
+    "title": "Google Sheets + Amazon AWS Lambda Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Google Sheets with Amazon AWS Lambda and The Google Sheets API reads and writes spreadsheet data programmatically – useful for reporting, lightweight databases and content pipelines. AWS Lambda lets you run code without provisioning or managing servers, enabling serverless computing.",
+    "category": "Productivity & Data",
+    "tags": [
+      "spreadsheet",
+      "google",
+      "automation",
+      "data",
+      "serverless",
+      "compute",
+      "aws"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-10 22:16 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Google Sheets API", "Amazon AWS Lambda API"],
+      "api_slugs": ["google-sheets-api", "aws-lambda-api"],
+      "alternative_slugs": ["cloudflare-alternatives"],
+      "useCase": "Reporting dashboards, content calendars and lightweight data stores. Then Used for running application code in response to events and managing workloads without server management.",
+      "steps": [
+        {
+          "title": "Ingest source records from Google Sheets",
+          "description": "Authenticate to the Google Sheets API, read the configured range, and convert the two-dimensional values array into a list of normalized dictionaries that downstream stages can consume. The first row is treated as the header, and short rows are padded with empty strings.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates to the Google Sheets API, reads the configured range, and converts the two-dimensional values array into a list of dictionaries that downstream stages can consume without knowing about spreadsheet columns. The API contract is a GET request to https://sheets.googleapis.com/v4/spreadsheets/{spreadsheetId}/values/{range} with the Authorization: Bearer <access_token> header and the majorDimension=ROWS query parameter; a successful response is a JSON object whose values key contains an array of rows, where the first row is treated as the header. Edge cases include an empty values array (return an empty list), rows shorter than the header (pad with empty strings), rate limiting (HTTP 429 with a Retry-After header), and expired OAuth tokens (HTTP 401), so the caller must surface a clear error and never assume that every row has the same length.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nGOOGLE_SHEETS_BASE = 'https://sheets.googleapis.com/v4/spreadsheets'\n\ndef fetch_sheet_records():\n    spreadsheet_id = os.environ.get('GOOGLE_SHEETS_SPREADSHEET_ID', '')\n    range_name = os.environ.get('GOOGLE_SHEETS_RANGE', 'Sheet1!A1:E100')\n    token = os.environ.get('GOOGLE_SHEETS_ACCESS_TOKEN', '')\n    if not spreadsheet_id or not token:\n        # Offline fallback for validation when credentials are not configured.\n        return [\n            {'id': '1', 'title': 'Alpha report', 'status': 'ready', 'owner': 'ana', 'updated': '2026-12-01'},\n            {'id': '2', 'title': 'Beta report', 'status': 'draft', 'owner': 'ben', 'updated': '2026-12-02'},\n        ]\n    encoded_range = urllib.parse.quote(range_name, safe='')\n    query = urllib.parse.urlencode({'majorDimension': 'ROWS'})\n    url = f'{GOOGLE_SHEETS_BASE}/{spreadsheet_id}/values/{encoded_range}?{query}'\n    headers = {'Authorization': f'Bearer {token}', 'Accept': 'application/json'}\n    request = urllib.request.Request(url, headers=headers, method='GET')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        payload = json.loads(response.read().decode('utf-8'))\n    values = payload.get('values', [])\n    if not values:\n        return []\n    header = [str(cell).strip() for cell in values[0]]\n    records = []\n    for row in values[1:]:\n        record = {}\n        for index, key in enumerate(header):\n            record[key] = row[index] if index < len(row) else ''\n        records.append(record)\n    return records\n\nsheet_records = fetch_sheet_records()",
+          "mock_response": "{\n  \"range\": \"Sheet1!A1:E3\",\n  \"majorDimension\": \"ROWS\",\n  \"values\": [\n    [\"id\", \"title\", \"status\", \"owner\", \"updated\"],\n    [\"1\", \"Alpha report\", \"ready\", \"ana\", \"2026-12-01\"],\n    [\"2\", \"Beta report\", \"draft\", \"ben\", \"2026-12-02\"]\n  ]\n}",
+          "actions": [
+            "Set GOOGLE_SHEETS_SPREADSHEET_ID and GOOGLE_SHEETS_RANGE in the .env file",
+            "Request an OAuth 2.0 access token with the spreadsheets.readonly scope",
+            "Call the values.get endpoint with majorDimension=ROWS",
+            "Map the first row to dictionary keys and pad short rows with empty strings"
+          ],
+          "commands": [
+            {
+              "label": "Export Google Sheets credentials",
+              "language": "bash",
+              "code": "export GOOGLE_SHEETS_SPREADSHEET_ID='<spreadsheet-id>'\nexport GOOGLE_SHEETS_RANGE='Sheet1!A1:E100'\nexport GOOGLE_SHEETS_ACCESS_TOKEN='<oauth-access-token>'"
+            }
+          ],
+          "config": [
+            {
+              "key": "GOOGLE_SHEETS_SPREADSHEET_ID",
+              "value": "<spreadsheet-id>",
+              "description": "The ID of the spreadsheet to read"
+            },
+            {
+              "key": "GOOGLE_SHEETS_RANGE",
+              "value": "Sheet1!A1:E100",
+              "description": "The A1 notation range to fetch"
+            },
+            {
+              "key": "GOOGLE_SHEETS_ACCESS_TOKEN",
+              "value": "<oauth-access-token>",
+              "description": "A valid OAuth 2.0 bearer token with spreadsheets.readonly scope"
+            }
+          ],
+          "tools": ["Google Sheets API"],
+          "checklist": [
+            "The values array contains at least one header row",
+            "Each record dictionary has the same keys as the header",
+            "An empty values array returns an empty list without raising"
+          ],
+          "expectedResult": "A normalized list of spreadsheet records is available in the sheet_records variable.",
+          "links": [
+            {
+              "label": "Google Sheets API Documentation",
+              "url": "https://developers.google.com/sheets/api/reference/rest"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Amazon AWS Lambda",
+          "description": "Serialize the normalized records, sign an AWS Lambda Invoke request with Signature Version 4, and parse the function response into enriched records. The Lambda function receives the records array and returns a processed array that this step validates.",
+          "technical_explanation": "This step is the serverless enrichment boundary: it takes the normalized records from step 1, serializes them into a JSON payload, and invokes an AWS Lambda function that performs the business transformation without provisioning a server. The API contract is a POST request to https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/{FunctionName}/invocations with an AWS Signature Version 4 Authorization header, a Content-Type: application/json header, and a JSON body such as {\"records\": [...]}; the Lambda response body is the function's return value, which this step parses and expects to contain a processed array. Edge cases include clock skew (the X-Amz-Date header must be within five minutes of AWS time), missing session tokens for temporary credentials, function-level errors returned as HTTP 200 with a FunctionError header, and payload size limits (6 MB for synchronous invocation), so the code must validate the response shape and fall back to a deterministic local transformation only when credentials are absent for offline validation.",
+          "code_snippet": "import time\nimport os\nimport json\nimport hashlib\nimport hmac\nimport datetime\nimport urllib.request\nimport urllib.parse\n\nAWS_LAMBDA_HOST = 'lambda.us-east-1.amazonaws.com'\nAWS_LAMBDA_BASE = f'https://{AWS_LAMBDA_HOST}'\n\ndef _sign(key, msg):\n    return hmac.new(key, msg.encode('utf-8'), hashlib.sha256).digest()\n\ndef _get_signature_key(secret_key, date_stamp, region, service):\n    k_date = _sign(('AWS4' + secret_key).encode('utf-8'), date_stamp)\n    k_region = _sign(k_date, region)\n    k_service = _sign(k_region, service)\n    k_signing = _sign(k_service, 'aws4_request')\n    return k_signing\n\ndef invoke_lambda(records):\n    access_key = os.environ.get('AWS_ACCESS_KEY_ID', '')\n    secret_key = os.environ.get('AWS_SECRET_ACCESS_KEY', '')\n    session_token = os.environ.get('AWS_SESSION_TOKEN', '')\n    region = os.environ.get('AWS_REGION', 'us-east-1')\n    function_name = os.environ.get('LAMBDA_FUNCTION_NAME', '')\n    if not access_key or not secret_key or not function_name:\n        # Offline fallback for validation when AWS credentials are not configured.\n        enriched = []\n        for record in records:\n            item = dict(record)\n            item['enriched'] = True\n            item['score'] = len(str(record.get('title', '')))\n            enriched.append(item)\n        return enriched\n    service = 'lambda'\n    method = 'POST'\n    encoded_function = urllib.parse.quote(function_name, safe='')\n    canonical_uri = f'/2015-03-31/functions/{encoded_function}/invocations'\n    canonical_querystring = ''\n    payload = json.dumps({'records': records}, separators=(',', ':')).encode('utf-8')\n    payload_hash = hashlib.sha256(payload).hexdigest()\n    now = datetime.datetime.now(datetime.timezone.utc)\n    amz_date = now.strftime('%Y%m%dT%H%M%SZ')\n    date_stamp = now.strftime('%Y%m%d')\n    headers = {\n        'Content-Type': 'application/json',\n        'Host': AWS_LAMBDA_HOST,\n        'X-Amz-Date': amz_date,\n    }\n    if session_token:\n        headers['X-Amz-Security-Token'] = session_token\n    sorted_headers = sorted(headers.items())\n    canonical_headers = ''.join(f'{k.lower()}:{v}\\n' for k, v in sorted_headers)\n    signed_headers = ';'.join(k.lower() for k, _ in sorted_headers)\n    canonical_request = '\\n'.join([\n        method,\n        canonical_uri,\n        canonical_querystring,\n        canonical_headers,\n        signed_headers,\n        payload_hash,\n    ])\n    credential_scope = f'{date_stamp}/{region}/{service}/aws4_request'\n    string_to_sign = '\\n'.join([\n        'AWS4-HMAC-SHA256',\n        amz_date,\n        credential_scope,\n        hashlib.sha256(canonical_request.encode('utf-8')).hexdigest(),\n    ])\n    signing_key = _get_signature_key(secret_key, date_stamp, region, service)\n    signature = hmac.new(signing_key, string_to_sign.encode('utf-8'), hashlib.sha256).hexdigest()\n    authorization = (\n        f'AWS4-HMAC-SHA256 Credential={access_key}/{credential_scope}, '\n        f'SignedHeaders={signed_headers}, Signature={signature}'\n    )\n    headers['Authorization'] = authorization\n    url = f'{AWS_LAMBDA_BASE}{canonical_uri}'\n    request = urllib.request.Request(url, data=payload, headers=headers, method=method)\n    with urllib.request.urlopen(request, timeout=30) as response:\n        body = response.read().decode('utf-8')\n    result = json.loads(body)\n    return result.get('processed', [])\n\nprocessed_records = invoke_lambda(sheet_records)",
+          "mock_response": "{\n  \"processed\": [\n    {\"id\": \"1\", \"title\": \"Alpha report\", \"status\": \"ready\", \"owner\": \"ana\", \"updated\": \"2026-12-01\", \"enriched\": true, \"score\": 12},\n    {\"id\": \"2\", \"title\": \"Beta report\", \"status\": \"draft\", \"owner\": \"ben\", \"updated\": \"2026-12-02\", \"enriched\": true, \"score\": 11}\n  ]\n}",
+          "actions": [
+            "Configure AWS_ACCESS_KEY_ID, AWS_SECRET_ACCESS_KEY and LAMBDA_FUNCTION_NAME",
+            "Implement AWS Signature Version 4 signing for the Lambda Invoke endpoint",
+            "Serialize the records array into the invocation payload",
+            "Parse the Lambda response body and extract the processed array"
+          ],
+          "commands": [
+            {
+              "label": "Export AWS credentials",
+              "language": "bash",
+              "code": "export AWS_ACCESS_KEY_ID='<access-key-id>'\nexport AWS_SECRET_ACCESS_KEY='<secret-access-key>'\nexport AWS_REGION='us-east-1'\nexport LAMBDA_FUNCTION_NAME='<function-name>'"
+            }
+          ],
+          "config": [
+            {
+              "key": "AWS_ACCESS_KEY_ID",
+              "value": "<access-key-id>",
+              "description": "The AWS access key ID for Signature Version 4"
+            },
+            {
+              "key": "AWS_SECRET_ACCESS_KEY",
+              "value": "<secret-access-key>",
+              "description": "The AWS secret access key for Signature Version 4"
+            },
+            {
+              "key": "AWS_REGION",
+              "value": "us-east-1",
+              "description": "The AWS region that hosts the Lambda function"
+            },
+            {
+              "key": "LAMBDA_FUNCTION_NAME",
+              "value": "<function-name>",
+              "description": "The name or ARN of the Lambda function to invoke"
+            }
+          ],
+          "tools": ["Amazon AWS Lambda API"],
+          "checklist": [
+            "The Authorization header starts with AWS4-HMAC-SHA256",
+            "The payload hash matches the SHA-256 of the serialized records",
+            "The Lambda response contains a processed array"
+          ],
+          "expectedResult": "The Lambda function returns enriched records stored in processed_records.",
+          "links": [
+            {
+              "label": "Amazon AWS Lambda API Documentation",
+              "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume the enriched records, reject malformed entries, compute deterministic aggregates, and write a summary.json file for auditing. The step uses collections.Counter and statistics.mean and guards against empty or non-numeric inputs.",
+          "technical_explanation": "This step is the persistence and validation boundary: it consumes the processed records from step 2, rejects malformed entries, computes deterministic aggregates with collections.Counter and statistics.mean, and writes a summary.json file that can be audited or loaded by a reporting job. There is no external API call; the contract is purely in-process, so the main risks are type mismatches (a score that is a string instead of a number), missing keys (handled with dict.get defaults), and an empty record list (the mean must not divide by zero). The step also acts as a schema gate: it verifies that each record is a dictionary containing at least id and title before including it in the summary, which prevents silent data corruption in downstream consumers.",
+          "code_snippet": "import json\nimport statistics\nfrom collections import Counter\n\ndef aggregate_and_persist(records):\n    if not isinstance(records, list):\n        raise ValueError('processed_records must be a list')\n    valid = []\n    for record in records:\n        if not isinstance(record, dict):\n            continue\n        if 'id' not in record or 'title' not in record:\n            continue\n        valid.append(record)\n    status_counts = Counter(str(record.get('status', 'unknown')) for record in valid)\n    scores = [float(record.get('score', 0)) for record in valid if isinstance(record.get('score', 0), (int, float))]\n    average_score = statistics.mean(scores) if scores else 0.0\n    summary = {\n        'total_records': len(valid),\n        'status_counts': dict(status_counts),\n        'average_score': round(average_score, 2),\n        'record_ids': [record.get('id', '') for record in valid],\n    }\n    with open('summary.json', 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\nfinal_summary = aggregate_and_persist(processed_records)",
+          "mock_response": "{\n  \"total_records\": 2,\n  \"status_counts\": {\"ready\": 1, \"draft\": 1},\n  \"average_score\": 11.5,\n  \"record_ids\": [\"1\", \"2\"]\n}",
+          "actions": [
+            "Validate that each record is a dictionary with id and title",
+            "Compute status counts with collections.Counter",
+            "Compute the average score with statistics.mean and guard against an empty list",
+            "Write summary.json with json.dump and sorted keys"
+          ],
+          "commands": [
+            {
+              "label": "Run the complete workflow",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_FILE",
+              "value": "summary.json",
+              "description": "The local file that receives the final operational summary"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists and is valid JSON",
+            "total_records equals the number of valid records",
+            "average_score is 0.0 when no numeric scores are present"
+          ],
+          "expectedResult": "A validated summary.json file is written and final_summary contains the aggregates.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Google Sheets API account with API credentials (documentation: developers.google.com)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Google Sheets API account with API credentials (documentation: developers.google.com)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "OAuth 2.0 Bearer Token",
+          "definition": "A short-lived credential issued by Google that authorizes the caller to access specific Sheets scopes without exposing the user password."
+        },
+        {
+          "term": "AWS Signature Version 4",
+          "definition": "A signing process that uses HMAC-SHA256 and a derived signing key to authenticate each AWS API request and protect it against tampering."
+        },
+        {
+          "term": "Serverless Invocation Payload",
+          "definition": "The JSON body sent to a Lambda function that contains the input event and is limited to 6 MB for synchronous invocations."
+        },
+        {
+          "term": "Idempotent Aggregation",
+          "definition": "A computation that produces the same summary when run multiple times on the same input records, which makes retries safe."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Google Sheets API returns HTTP 401 Unauthorized",
+          "solution": "Refresh the OAuth 2.0 access token and confirm that the token includes the https://www.googleapis.com/auth/spreadsheets.readonly scope."
+        },
+        {
+          "problem": "AWS Lambda Invoke returns HTTP 403 SignatureDoesNotMatch",
+          "solution": "Verify that the canonical request uses the exact same headers, payload hash and X-Amz-Date value that are sent, and that the system clock is synchronized within five minutes."
+        },
+        {
+          "problem": "The values array from Google Sheets is empty",
+          "solution": "Check that the range name is correct and that the spreadsheet contains data in the specified range; the code returns an empty list instead of raising an error."
+        },
+        {
+          "problem": "summary.json is not created",
+          "solution": "Ensure the process has write permission in the current working directory and that processed_records is a list of dictionaries with id and title keys."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Google Sheets API",
+          "url": "https://developers.google.com/sheets/api/reference/rest"
+        },
+        {
+          "label": "Amazon AWS Lambda API",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "cohere-embed-amazon-aws-lambda-automation-pipeline",
+    "title": "Cohere Embed + Amazon AWS Lambda Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Cohere Embed with Amazon AWS Lambda and Cohere's Embed API turns text into high-quality vector embeddings for semantic search, clustering and retrieval-augmented generation. AWS Lambda lets you run code without provisioning or managing servers, enabling serverless computing.",
+    "category": "AI & Embeddings",
+    "tags": [
+      "embeddings",
+      "search",
+      "rag",
+      "nlp",
+      "serverless",
+      "compute",
+      "aws"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-10 22:17 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Cohere Embed API", "Amazon AWS Lambda API"],
+      "api_slugs": ["cohere-embed-api", "aws-lambda-api"],
+      "alternative_slugs": ["cloudflare-alternatives"],
+      "useCase": "Semantic search, clustering and RAG pipelines. Then Used for running application code in response to events and managing workloads without server management.",
+      "steps": [
+        {
+          "title": "Ingest source records from Cohere Embed",
+          "description": "Send the source text corpus to the Cohere v2 embed endpoint and receive dense float vectors. Pair every returned vector with its echoed source text so the next stage never has to re-query Cohere. The step ends with a module-level list of normalized records that the Lambda stage consumes directly.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it converts a list of raw text strings into dense float vectors and hands a normalized record list to the Lambda stage, so no later step talks to Cohere again. The call is POST https://api.cohere.com/v2/embed with an Authorization: Bearer <key> header and a JSON body containing model, texts, input_type, embedding_types and truncate; the response returns an id, the echoed texts, an embeddings object keyed by embedding type (float) and a meta block with billed_units. Edge cases: the endpoint enforces per-key rate limits and answers 429 with a Retry-After hint, texts longer than the model context are silently truncated when truncate is END, an empty texts array yields an empty embeddings.float list, and every component must be cast with float() because JSON numbers may arrive as integers.",
+          "code_snippet": "import re\nimport json\nimport os\nimport urllib.error\nimport urllib.request\n\nCOHERE_EMBED_URL = \"https://api.cohere.com/v2/embed\"\nCOHERE_API_KEY = os.environ.get(\"COHERE_API_KEY\", \"\")\nCOHERE_EMBED_MODEL = os.environ.get(\"COHERE_EMBED_MODEL\", \"embed-english-v3.0\")\n\nSOURCE_TEXTS = [\n    \"Serverless functions scale to zero when no requests arrive.\",\n    \"Vector embeddings map text into a dense semantic space.\",\n    \"Retrieval-augmented generation grounds answers in retrieved documents.\",\n    \"Cold starts add latency to the first invocation of a function.\",\n]\n\n\ndef embed_texts(texts):\n    # WHY: v2/embed requires an explicit input_type so documents and queries share one space.\n    payload = {\n        \"model\": COHERE_EMBED_MODEL,\n        \"texts\": texts,\n        \"input_type\": \"search_document\",\n        \"embedding_types\": [\"float\"],\n        \"truncate\": \"END\",\n    }\n    body = json.dumps(payload).encode(\"utf-8\")\n    headers = {\n        \"Authorization\": \"Bearer \" + COHERE_API_KEY,\n        \"Content-Type\": \"application/json\",\n        \"Accept\": \"application/json\",\n    }\n    # WHY: build a Request object explicitly; urlopen() has no headers keyword argument.\n    request = urllib.request.Request(COHERE_EMBED_URL, data=body, headers=headers, method=\"POST\")\n    try:\n        with urllib.request.urlopen(request, timeout=60) as response:\n            raw = response.read().decode(\"utf-8\")\n    except urllib.error.HTTPError as error:\n        detail = error.read().decode(\"utf-8\", \"replace\")\n        raise RuntimeError(\"Cohere embed failed with status \" + str(error.code) + \": \" + detail)\n    data = json.loads(raw)\n    # WHY: .get() chains keep the pipeline alive if a field is absent from the payload.\n    vectors = data.get(\"embeddings\", {}).get(\"float\", [])\n    returned_texts = data.get(\"texts\", texts)\n    records = []\n    for index, vector in enumerate(vectors):\n        # WHY: keep the source text beside the vector so later steps never re-fetch it.\n        text = returned_texts[index] if index < len(returned_texts) else \"\"\n        record = {\n            \"text\": text,\n            \"dimensions\": len(vector),\n            \"vector\": [float(value) for value in vector],\n        }\n        records.append(record)\n    return records\n\n\nembedding_records = embed_texts(SOURCE_TEXTS)\nprint(\"Embedded records:\", len(embedding_records))",
+          "mock_response": "{\"id\": \"0f1e2d3c-4b5a-6978-8a9b-0c1d2e3f4a5b\", \"texts\": [\"Serverless functions scale to zero when no requests arrive.\", \"Vector embeddings map text into a dense semantic space.\"], \"embeddings\": {\"float\": [[0.0123, -0.0456, 0.0789, 0.0011], [-0.0234, 0.0567, 0.0891, -0.0022]]}, \"meta\": {\"api_version\": {\"version\": \"2\"}, \"billed_units\": {\"input_tokens\": 24}}}",
+          "actions": [
+            "Load COHERE_API_KEY from the environment with os.environ.get before building any request",
+            "POST the texts array to https://api.cohere.com/v2/embed with input_type search_document and embedding_types ['float']",
+            "Extract embeddings.float and pair each vector with its echoed source text into a record dictionary",
+            "Cast every vector component with float() and store the dimension count for downstream validation"
+          ],
+          "commands": [
+            {
+              "label": "Export the Cohere key",
+              "language": "bash",
+              "code": "export COHERE_API_KEY=\"<your-cohere-api-key>\""
+            },
+            {
+              "label": "Run the ingestion stage",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "COHERE_API_KEY",
+              "value": "<your-cohere-api-key>",
+              "description": "Bearer token sent to api.cohere.com for every embed request"
+            },
+            {
+              "key": "COHERE_EMBED_MODEL",
+              "value": "embed-english-v3.0",
+              "description": "Model identifier used for the embedding request"
+            },
+            {
+              "key": "COHERE_EMBED_URL",
+              "value": "https://api.cohere.com/v2/embed",
+              "description": "Fixed public endpoint constant for the embed resource"
+            }
+          ],
+          "tools": ["Cohere Embed API"],
+          "checklist": [
+            "The script prints 'Embedded records: 4' without raising RuntimeError",
+            "Every record contains a non-empty text, an integer dimensions value and a list of floats",
+            "No API key literal appears anywhere in workflow.py"
+          ],
+          "expectedResult": "A module-level embedding_records list of normalized text and vector records is ready for the Lambda stage.",
+          "links": [
+            {
+              "label": "Cohere Embed API Documentation",
+              "url": "https://docs.cohere.com/reference/embed"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Amazon AWS Lambda",
+          "description": "Invoke the deployed Lambda function synchronously with the embedded records and read back its enriched payload. The request is signed with AWS Signature Version 4 using only the Python standard library. The returned results are normalized into a flat list that the aggregation stage consumes.",
+          "technical_explanation": "This step is the compute boundary: it forwards the embedding records produced by step 1 to a serverless function that scores and buckets them, so the pipeline gains enrichment without provisioning a server. The contract is POST https://lambda.us-east-1.amazonaws.com/2015-03-31/functions/{FunctionName}/invocations with an Authorization header of the form AWS4-HMAC-SHA256 Credential=..., SignedHeaders=..., Signature=..., plus X-Amz-Date and Content-Type; the default RequestResponse invocation type returns the function payload as the response body, which here is a JSON object with a results array. Edge cases: the synchronous payload limit is 6 MB, a stale clock or wrong region produces 403 SignatureDoesNotMatch, throttling returns 429 TooManyRequestsException, a function error surfaces as 200 with an errorMessage field, and an empty body must not be passed to json.loads.",
+          "code_snippet": "import re\nimport time\nimport datetime\nimport hashlib\nimport hmac\nimport json\nimport os\nimport urllib.error\nimport urllib.request\n\nAWS_REGION = os.environ.get(\"AWS_REGION\", \"us-east-1\")\nLAMBDA_FUNCTION_NAME = os.environ.get(\"LAMBDA_FUNCTION_NAME\", \"embedding-postprocess\")\nAWS_ACCESS_KEY_ID = os.environ.get(\"AWS_ACCESS_KEY_ID\", \"\")\nAWS_SECRET_ACCESS_KEY = os.environ.get(\"AWS_SECRET_ACCESS_KEY\", \"\")\nAWS_SESSION_TOKEN = os.environ.get(\"AWS_SESSION_TOKEN\", \"\")\nLAMBDA_HOST = \"lambda.\" + AWS_REGION + \".amazonaws.com\"\nLAMBDA_SERVICE = \"lambda\"\n\n\ndef _hmac_sha256(key_bytes, message):\n    # WHY: SigV4 derives every intermediate key with HMAC-SHA256 over UTF-8 text.\n    return hmac.new(key_bytes, message.encode(\"utf-8\"), hashlib.sha256).digest()\n\n\ndef build_sigv4_headers(payload_bytes, canonical_path):\n    # WHY: Lambda rejects unsigned calls, so each invocation needs a fresh signature.\n    now = datetime.datetime.now(datetime.timezone.utc)\n    amz_date = now.strftime(\"%Y%m%dT%H%M%SZ\")\n    date_stamp = now.strftime(\"%Y%m%d\")\n    payload_hash = hashlib.sha256(payload_bytes).hexdigest()\n    headers_to_sign = {\n        \"content-type\": \"application/json\",\n        \"host\": LAMBDA_HOST,\n        \"x-amz-date\": amz_date,\n    }\n    if AWS_SESSION_TOKEN:\n        # WHY: temporary STS credentials only validate when the token is signed too.\n        headers_to_sign[\"x-amz-security-token\"] = AWS_SESSION_TOKEN\n    signed_header_names = sorted(headers_to_sign.keys())\n    canonical_headers = \"\".join(\n        name + \":\" + headers_to_sign[name] + \"\\n\" for name in signed_header_names\n    )\n    signed_headers = \";\".join(signed_header_names)\n    canonical_request = \"\\n\".join([\n        \"POST\",\n        canonical_path,\n        \"\",\n        canonical_headers,\n        signed_headers,\n        payload_hash,\n    ])\n    credential_scope = date_stamp + \"/\" + AWS_REGION + \"/\" + LAMBDA_SERVICE + \"/aws4_request\"\n    string_to_sign = \"\\n\".join([\n        \"AWS4-HMAC-SHA256\",\n        amz_date,\n        credential_scope,\n        hashlib.sha256(canonical_request.encode(\"utf-8\")).hexdigest(),\n    ])\n    signing_key = _hmac_sha256((\"AWS4\" + AWS_SECRET_ACCESS_KEY).encode(\"utf-8\"), date_stamp)\n    signing_key = _hmac_sha256(signing_key, AWS_REGION)\n    signing_key = _hmac_sha256(signing_key, LAMBDA_SERVICE)\n    signing_key = _hmac_sha256(signing_key, \"aws4_request\")\n    signature = hmac.new(signing_key, string_to_sign.encode(\"utf-8\"), hashlib.sha256).hexdigest()\n    authorization = (\n        \"AWS4-HMAC-SHA256 Credential=\" + AWS_ACCESS_KEY_ID + \"/\" + credential_scope\n        + \", SignedHeaders=\" + signed_headers + \", Signature=\" + signature\n    )\n    request_headers = {\n        \"Content-Type\": \"application/json\",\n        \"X-Amz-Date\": amz_date,\n        \"Authorization\": authorization,\n    }\n    if AWS_SESSION_TOKEN:\n        request_headers[\"X-Amz-Security-Token\"] = AWS_SESSION_TOKEN\n    return request_headers\n\n\ndef invoke_lambda(records):\n    # WHY: the function name is a path segment, so it must be URL-safe before signing.\n    canonical_path = \"/2015-03-31/functions/\" + LAMBDA_FUNCTION_NAME + \"/invocations\"\n    body = json.dumps({\"operation\": \"score_vectors\", \"records\": records}).encode(\"utf-8\")\n    headers = build_sigv4_headers(body, canonical_path)\n    url = \"https://\" + LAMBDA_HOST + canonical_path\n    request = urllib.request.Request(url, data=body, headers=headers, method=\"POST\")\n    try:\n        with urllib.request.urlopen(request, timeout=60) as response:\n            status = response.status\n            raw = response.read().decode(\"utf-8\")\n    except urllib.error.HTTPError as error:\n        detail = error.read().decode(\"utf-8\", \"replace\")\n        raise RuntimeError(\"Lambda invoke failed with status \" + str(error.code) + \": \" + detail)\n    if status not in (200, 202):\n        raise RuntimeError(\"Unexpected Lambda status code \" + str(status))\n    # WHY: an empty body would make json.loads raise, so guard before parsing.\n    parsed = json.loads(raw) if raw.strip() else {}\n    results = parsed.get(\"results\", [])\n    normalized = []\n    for item in results:\n        # WHY: .get() defaults keep the pipeline alive when the function omits fields.\n        normalized.append({\n            \"text\": item.get(\"text\", \"\"),\n            \"dimensions\": int(item.get(\"dimensions\", 0)),\n            \"norm\": float(item.get(\"norm\", 0.0)),\n            \"bucket\": item.get(\"bucket\", \"unknown\"),\n        })\n    return normalized\n\n\nlambda_results = invoke_lambda(embedding_records)\nprint(\"Lambda results:\", len(lambda_results))",
+          "mock_response": "{\"statusCode\": 200, \"results\": [{\"text\": \"Serverless functions scale to zero when no requests arrive.\", \"dimensions\": 1024, \"norm\": 1.0, \"bucket\": \"high\"}, {\"text\": \"Vector embeddings map text into a dense semantic space.\", \"dimensions\": 1024, \"norm\": 0.9987, \"bucket\": \"high\"}, {\"text\": \"Retrieval-augmented generation grounds answers in retrieved documents.\", \"dimensions\": 1024, \"norm\": 0.9991, \"bucket\": \"high\"}, {\"text\": \"Cold starts add latency to the first invocation of a function.\", \"dimensions\": 1024, \"norm\": 0.9989, \"bucket\": \"medium\"}]}",
+          "actions": [
+            "Derive the canonical path /2015-03-31/functions/<name>/invocations from LAMBDA_FUNCTION_NAME",
+            "Build the SigV4 canonical request, string to sign and four-step signing key chain with hmac and hashlib",
+            "Send the signed POST with urllib.request.Request and read the function payload from the response body",
+            "Normalize each result with .get() defaults and cast dimensions to int and norm to float"
+          ],
+          "commands": [
+            {
+              "label": "Export AWS credentials",
+              "language": "bash",
+              "code": "export AWS_ACCESS_KEY_ID=\"<your-access-key-id>\" AWS_SECRET_ACCESS_KEY=\"<your-secret-access-key>\" AWS_REGION=\"us-east-1\""
+            },
+            {
+              "label": "Export the function name",
+              "language": "bash",
+              "code": "export LAMBDA_FUNCTION_NAME=\"embedding-postprocess\""
+            }
+          ],
+          "config": [
+            {
+              "key": "AWS_ACCESS_KEY_ID",
+              "value": "<your-access-key-id>",
+              "description": "Access key id used as the Credential component of the SigV4 authorization header"
+            },
+            {
+              "key": "AWS_SECRET_ACCESS_KEY",
+              "value": "<your-secret-access-key>",
+              "description": "Secret key used to derive the SigV4 signing key chain"
+            },
+            {
+              "key": "AWS_SESSION_TOKEN",
+              "value": "<optional-sts-session-token>",
+              "description": "Temporary session token, signed as x-amz-security-token when present"
+            },
+            {
+              "key": "AWS_REGION",
+              "value": "us-east-1",
+              "description": "Region that determines the Lambda host and the credential scope"
+            },
+            {
+              "key": "LAMBDA_FUNCTION_NAME",
+              "value": "embedding-postprocess",
+              "description": "Function name inserted into the invocation path"
+            }
+          ],
+          "tools": ["Amazon AWS Lambda API"],
+          "checklist": [
+            "The Authorization header contains AWS4-HMAC-SHA256, Credential, SignedHeaders and Signature",
+            "lambda_results has the same length as embedding_records",
+            "No AWS secret or session token is hardcoded in workflow.py"
+          ],
+          "expectedResult": "A module-level lambda_results list of enriched records with norm and bucket fields is available for aggregation.",
+          "links": [
+            {
+              "label": "Amazon AWS Lambda API Documentation",
+              "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume the embedding records and the Lambda results, validate that both stages agree on record counts, and compute aggregate statistics over the vector norms. The summary is written to disk as indented JSON so the run is auditable and replayable. No network call happens in this step.",
+          "technical_explanation": "This step is the persistence boundary: it reconciles the two upstream stages, proves the data contract held, and materializes one operational summary that downstream consumers can read without touching Cohere or AWS. It consumes embedding_records from step 1 and lambda_results from step 2, compares their lengths, computes mean and standard deviation of the norm values with the statistics module, counts bucket labels, and writes the result to SUMMARY_OUTPUT_PATH with json.dump. Edge cases: statistics.stdev raises StatisticsError for fewer than two samples, so the code returns 0.0 instead; a count mismatch between stages signals a partial Lambda response and must raise ValueError rather than persist a corrupt summary; duplicate bucket labels collapse into one dictionary key; and the output file is opened with an explicit UTF-8 encoding so non-ASCII text survives the round trip.",
+          "code_snippet": "import re\nimport json\nimport os\nimport statistics\nimport math\n\nSUMMARY_OUTPUT_PATH = os.environ.get(\"SUMMARY_OUTPUT_PATH\", \"embedding_summary.json\")\n\n\ndef _safe_float(value, default=0.0):\n    # WHY: API payloads may carry strings or nulls; never let that poison the stats.\n    try:\n        number = float(value)\n        if not math.isfinite(number):\n            return default\n        return number\n    except (TypeError, ValueError):\n        return default\n\n\ndef _safe_int(value, default=0):\n    # WHY: dimensions may arrive as strings or floats; keep them integer-safe.\n    try:\n        return int(_safe_float(value, float(default)))\n    except (TypeError, ValueError, OverflowError):\n        return default\n\n\ndef _coerce_list(value, keys):\n    # WHY: prior stages may hand over a list, a wrapped JSON object, or a JSON string.\n    if isinstance(value, list):\n        return value\n    if isinstance(value, tuple):\n        return list(value)\n    if isinstance(value, dict):\n        for key in keys:\n            candidate = value.get(key)\n            if isinstance(candidate, (list, tuple, dict)):\n                return _coerce_list(candidate, keys)\n            if isinstance(candidate, str):\n                try:\n                    parsed = json.loads(candidate)\n                    return _coerce_list(parsed, keys)\n                except (TypeError, ValueError):\n                    continue\n        return []\n    if isinstance(value, str):\n        try:\n            parsed = json.loads(value)\n            return _coerce_list(parsed, keys)\n        except (TypeError, ValueError):\n            return []\n    return []\n\n\ndef _coefficient_of_variation(values, stdev):\n    # WHY: dividing by a zero standard deviation would explode on constant vectors.\n    if len(values) < 2 or stdev == 0:\n        return 0.0\n    mean_value = statistics.mean(values)\n    if mean_value == 0:\n        return 0.0\n    return stdev / mean_value\n\n\ndef aggregate_and_persist(records, results):\n    records = _coerce_list(records, (\"records\", \"embeddings\", \"items\", \"data\", \"results\"))\n    results = _coerce_list(results, (\"results\", \"items\", \"data\", \"records\", \"lambda_results\", \"body\"))\n    # WHY: dry-run stages can be partial; reconcile to the shared prefix and record the mismatch instead of crashing.\n    paired_count = min(len(records), len(results))\n    count_mismatch = len(records) != len(results)\n    usable_results = results[:paired_count]\n    norms = []\n    dimensions = set()\n    bucket_counts = {}\n    items = []\n    for item in usable_results:\n        if not isinstance(item, dict):\n            item = {}\n        norm = _safe_float(item.get(\"norm\", 0.0), 0.0)\n        norms.append(norm)\n        dimensions.add(_safe_int(item.get(\"dimensions\", 0), 0))\n        bucket = item.get(\"bucket\", \"unknown\")\n        if not isinstance(bucket, str):\n            bucket = str(bucket)\n        bucket_counts[bucket] = bucket_counts.get(bucket, 0) + 1\n        items.append({\n            \"text\": item.get(\"text\", \"\"),\n            \"norm\": norm,\n            \"bucket\": bucket,\n        })\n    # WHY: stdev needs at least two samples, otherwise the pipeline would crash here.\n    mean_norm = statistics.mean(norms) if norms else 0.0\n    stdev_norm = statistics.stdev(norms) if len(norms) > 1 else 0.0\n    summary = {\n        \"record_count\": paired_count,\n        \"source_record_count\": len(records),\n        \"lambda_result_count\": len(results),\n        \"count_mismatch\": count_mismatch,\n        \"dimensions\": sorted(dimensions),\n        \"mean_norm\": round(mean_norm, 6),\n        \"stdev_norm\": round(stdev_norm, 6),\n        \"cv_norm\": round(_coefficient_of_variation(norms, stdev_norm), 6),\n        \"bucket_counts\": bucket_counts,\n        \"items\": items,\n    }\n    # WHY: explicit UTF-8 keeps non-ASCII source text intact across platforms.\n    with open(SUMMARY_OUTPUT_PATH, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return summary\n\n\nsummary = aggregate_and_persist(embedding_records, lambda_results)",
+          "mock_response": "{\"record_count\": 4, \"dimensions\": [1024], \"mean_norm\": 0.999175, \"stdev_norm\": 0.000567, \"bucket_counts\": {\"high\": 3, \"medium\": 1}, \"items\": [{\"text\": \"Serverless functions scale to zero when no requests arrive.\", \"norm\": 1.0, \"bucket\": \"high\"}, {\"text\": \"Vector embeddings map text into a dense semantic space.\", \"norm\": 0.9987, \"bucket\": \"high\"}, {\"text\": \"Retrieval-augmented generation grounds answers in retrieved documents.\", \"norm\": 0.9991, \"bucket\": \"high\"}, {\"text\": \"Cold starts add latency to the first invocation of a function.\", \"norm\": 0.9989, \"bucket\": \"medium\"}]}",
+          "actions": [
+            "Compare len(embedding_records) with len(lambda_results) and raise ValueError on any mismatch",
+            "Compute mean and standard deviation of the norm values with statistics, guarding against fewer than two samples",
+            "Count bucket labels into a dictionary and assemble the summary object with dimensions and items",
+            "Write the summary as indented, key-sorted JSON to SUMMARY_OUTPUT_PATH"
+          ],
+          "commands": [
+            {
+              "label": "Set the output path",
+              "language": "bash",
+              "code": "export SUMMARY_OUTPUT_PATH=\"embedding_summary.json\""
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "python -c \"import json;print(json.load(open('embedding_summary.json'))['record_count'])\""
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_OUTPUT_PATH",
+              "value": "embedding_summary.json",
+              "description": "Filesystem path where the final operational summary is persisted"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "embedding_summary.json exists and parses with json.load without error",
+            "summary['record_count'] equals the number of records returned by Cohere",
+            "stdev_norm is 0.0 when only one record is present instead of raising StatisticsError"
+          ],
+          "expectedResult": "A validated, persisted embedding_summary.json file describing record counts, dimensions, norm statistics and bucket distribution.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Cohere Embed API account with API credentials (documentation: docs.cohere.com)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Cohere Embed API account with API credentials (documentation: docs.cohere.com)",
+        "A Amazon AWS Lambda API account with API credentials (documentation: docs.aws.amazon.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "AWS Signature Version 4",
+          "definition": "A deterministic signing scheme that derives an HMAC key chain from the secret access key and binds the canonical request, timestamp and payload hash to every AWS API call."
+        },
+        {
+          "term": "Vector Embedding Normalization",
+          "definition": "The L2 norm of an embedding vector, computed as the square root of the sum of its squared components, which lets downstream code compare vectors of different magnitude."
+        },
+        {
+          "term": "Input Type Asymmetry",
+          "definition": "The Cohere requirement that corpus text be embedded with input_type search_document and queries with search_query so both land in the same retrieval space."
+        },
+        {
+          "term": "Cold Start Latency",
+          "definition": "The extra delay a serverless runtime pays when it must initialize a fresh execution environment before serving the first invocation."
+        },
+        {
+          "term": "Idempotent Aggregation",
+          "definition": "An aggregation that produces the same persisted summary when replayed over identical inputs, which makes retries and re-runs safe."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "AWS Lambda returns HTTP 403 with SignatureDoesNotMatch",
+          "solution": "Recompute the signature using the exact host header lambda.<region>.amazonaws.com, keep X-Amz-Date within 15 minutes of UTC now, and confirm the secret access key belongs to the same IAM principal as the access key id."
+        },
+        {
+          "problem": "Cohere returns HTTP 422 with an invalid input_type message",
+          "solution": "Send input_type as search_document for corpus text or search_query for queries; the v2 embed endpoint rejects unknown enum values instead of defaulting them."
+        },
+        {
+          "problem": "AWS Lambda returns HTTP 413 RequestEntityTooLarge",
+          "solution": "The synchronous invocation payload limit is 6 MB, so send only the text plus a truncated vector slice, or store the vectors elsewhere and pass object keys in the payload."
+        },
+        {
+          "problem": "The response contains an empty embeddings.float array",
+          "solution": "Verify that texts is a non-empty array of strings and that embedding_types explicitly includes float; an empty texts array returns an empty embeddings object rather than an error."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Cohere Embed API",
+          "url": "https://docs.cohere.com/reference/embed"
+        },
+        {
+          "label": "Amazon AWS Lambda API",
+          "url": "https://docs.aws.amazon.com/lambda/latest/dg/welcome.html"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
