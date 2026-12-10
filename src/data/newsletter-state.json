@@ -82,7 +82,11 @@
       "discord-bot-api",
       "salesforce-rest-api",
       "zendesk-support-api",
-      "hubspot-crm-api"
+      "hubspot-crm-api",
+      "slack-web-api",
+      "google-sheets-api",
+      "openai-batch-api",
+      "doppler-secrets-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -156,26 +160,30 @@
       "amazon-aws-lambda-upstash-redis-automation-pipeline",
       "doppler-secrets-resend-email-automation-pipeline",
       "mapbox-maps-resend-email-automation-pipeline",
-      "store-locator-geocoding"
+      "store-locator-geocoding",
+      "weather-driven-ops-alerts",
+      "inventory-sync-automation",
+      "shopify-order-automation",
+      "social-media-analytics"
     ]
   },
-  "lastSentAt": "2026-12-07 18:59:48",
+  "lastSentAt": "2026-12-07 21:09:48",
   "pendingCampaign": {
-    "id": "206231482203637747",
-    "createdAt": "2026-12-07T21:07:49.602Z",
+    "id": "206507892026640380",
+    "createdAt": "2026-12-10T22:21:14.367Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "slack-web-api",
-        "google-sheets-api",
-        "openai-batch-api",
-        "doppler-secrets-api"
+        "launchdarkly-feature-api",
+        "sentry-error-api",
+        "posthog-analytics-api",
+        "ably-realtime-api"
       ],
       "workflows": [
-        "weather-driven-ops-alerts",
-        "inventory-sync-automation",
-        "shopify-order-automation",
-        "social-media-analytics"
+        "cohere-embed-amazon-aws-lambda-automation-pipeline",
+        "google-sheets-amazon-aws-lambda-automation-pipeline",
+        "finnhub-crypto-amazon-aws-lambda-automation-pipeline",
+        "website-performance-reporting"
       ]
     }
   }
