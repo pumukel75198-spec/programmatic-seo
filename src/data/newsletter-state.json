@@ -86,7 +86,11 @@
       "slack-web-api",
       "google-sheets-api",
       "openai-batch-api",
-      "doppler-secrets-api"
+      "doppler-secrets-api",
+      "launchdarkly-feature-api",
+      "sentry-error-api",
+      "posthog-analytics-api",
+      "ably-realtime-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -164,26 +168,30 @@
       "weather-driven-ops-alerts",
       "inventory-sync-automation",
       "shopify-order-automation",
-      "social-media-analytics"
+      "social-media-analytics",
+      "cohere-embed-amazon-aws-lambda-automation-pipeline",
+      "google-sheets-amazon-aws-lambda-automation-pipeline",
+      "finnhub-crypto-amazon-aws-lambda-automation-pipeline",
+      "website-performance-reporting"
     ]
   },
-  "lastSentAt": "2026-12-07 21:09:48",
+  "lastSentAt": "2026-12-10 22:23:48",
   "pendingCampaign": {
-    "id": "206507892026640380",
-    "createdAt": "2026-12-10T22:21:14.367Z",
+    "id": "206775160171136190",
+    "createdAt": "2026-12-13T21:09:21.185Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "launchdarkly-feature-api",
-        "sentry-error-api",
-        "posthog-analytics-api",
-        "ably-realtime-api"
+        "liveblocks-collaboration-api",
+        "vercel-blob-api",
+        "upstash-redis-api",
+        "mongodb-atlas-api"
       ],
       "workflows": [
-        "cohere-embed-amazon-aws-lambda-automation-pipeline",
-        "google-sheets-amazon-aws-lambda-automation-pipeline",
-        "finnhub-crypto-amazon-aws-lambda-automation-pipeline",
-        "website-performance-reporting"
+        "microsoft-graph-sentry-error-automation-pipeline",
+        "braintree-payments-ibm-watson-discovery-automation-pipeline",
+        "error-tracking-alerts",
+        "product-analytics-dashboard"
       ]
     }
   }
