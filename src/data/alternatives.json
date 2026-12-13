@@ -12269,5 +12269,215 @@
         "Role-based access control"
       ]
     }
+  },
+  {
+    "slug": "braintree-alternatives",
+    "title": "Braintree Alternatives",
+    "description": "This page compares Braintree alternatives for businesses that need online and in-person payment processing, subscriptions, and global payment method support. It covers developer-first platforms, enterprise processors, and all-in-one POS solutions so you can choose based on scale, region, and integration needs.",
+    "category": "Payments",
+    "tags": ["payments", "payment processing", "merchant services"],
+    "details": {
+      "original": "Braintree",
+      "alternatives": [
+        {
+          "name": "Stripe",
+          "description": "Stripe is a developer-first payments platform for online and in-person transactions, billing, and financial infrastructure.",
+          "pros": [
+            "Developer-friendly APIs and extensive documentation",
+            "Supports subscriptions, marketplaces, invoicing, and in-person payments",
+            "Global coverage with many payment methods"
+          ],
+          "cons": [
+            "Pricing can become complex at scale",
+            "Account holds and risk reviews can be strict"
+          ],
+          "bestFor": "SaaS, marketplaces, and developers that need flexible APIs and global payment support.",
+          "url": "https://stripe.com?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Adyen",
+          "description": "Adyen is an enterprise payment platform that combines acquiring, processing, and risk management across online and in-person channels.",
+          "pros": [
+            "Single platform for online, in-person, and unified commerce",
+            "Direct acquiring and broad global payment method coverage",
+            "Enterprise-grade fraud and risk tools"
+          ],
+          "cons": [
+            "Typically requires sales-led onboarding and minimum volume commitments",
+            "Less suitable for very small merchants due to enterprise focus"
+          ],
+          "bestFor": "Large merchants and omnichannel enterprises processing high payment volumes.",
+          "url": "https://www.adyen.com?ref=flowmatrix"
+        },
+        {
+          "name": "Square",
+          "description": "Square provides payment processing, point-of-sale software, and hardware for in-person and online sellers.",
+          "pros": [
+            "Simple setup with transparent flat-rate pricing",
+            "Integrated POS, hardware, and online payments",
+            "Good for in-person and small business commerce"
+          ],
+          "cons": [
+            "Less flexible for complex platform or marketplace payouts",
+            "International availability is limited compared with global processors"
+          ],
+          "bestFor": "Small and mid-sized businesses that want an easy all-in-one POS and online payment solution.",
+          "url": "https://squareup.com?ref=flowmatrix"
+        },
+        {
+          "name": "Checkout.com",
+          "description": "Checkout.com is an enterprise payment processor offering global acquiring, payment methods, and fraud tools through APIs.",
+          "pros": [
+            "Broad global payment method and acquiring coverage",
+            "Strong fraud detection and authorization optimization",
+            "Flexible APIs for enterprise merchants"
+          ],
+          "cons": [
+            "Pricing is custom and sales-led",
+            "Onboarding can be more involved than self-serve providers"
+          ],
+          "bestFor": "Enterprise merchants and high-growth businesses needing global payment coverage and optimization.",
+          "url": "https://www.checkout.com?ref=flowmatrix"
+        },
+        {
+          "name": "Mollie",
+          "description": "Mollie is a European payment service provider offering easy online payments and local payment methods for SMBs.",
+          "pros": [
+            "Easy setup and transparent pricing in Europe",
+            "Supports many local European payment methods",
+            "Good dashboard and API for SMBs"
+          ],
+          "cons": [
+            "Geographic focus on Europe limits global coverage",
+            "Fewer advanced marketplace and enterprise features"
+          ],
+          "bestFor": "European SMBs and startups that want simple access to local payment methods.",
+          "url": "https://www.mollie.com?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Teams evaluating Braintree alternatives for online, in-person, or omnichannel payment processing.",
+      "pricing": "0% monthly platform fee; transaction fees typically 1.4%–3.5% + $0.10–$0.30 per payment, with custom enterprise pricing available.",
+      "features": [
+        "Online and in-person payment acceptance",
+        "Subscription and recurring billing support",
+        "Fraud prevention and risk management",
+        "Multi-currency and local payment methods",
+        "Developer APIs and SDKs"
+      ]
+    }
+  },
+  {
+    "slug": "sentry-alternatives",
+    "title": "Sentry Alternatives",
+    "description": "This page compares Sentry with alternative error monitoring and observability platforms for application teams. It covers tools for exception tracking, crash reporting, performance monitoring, and session replay, with notes on pricing, strengths, and trade-offs. Use it to shortlist a Sentry replacement based on team size, stack, and budget.",
+    "category": "Observability",
+    "tags": ["error monitoring", "observability", "crash reporting", "APM"],
+    "details": {
+      "original": "Sentry",
+      "alternatives": [
+        {
+          "name": "Rollbar",
+          "description": "Rollbar provides real-time error monitoring and continuous deployment tracking for web, mobile, and backend applications.",
+          "pros": [
+            "Fast setup with SDKs for many languages and frameworks",
+            "Strong error grouping and noise reduction",
+            "Deployment tracking and release-based alerts"
+          ],
+          "cons": [
+            "Pricing can rise quickly at high event volumes",
+            "Less comprehensive APM than full observability suites"
+          ],
+          "bestFor": "Teams that want focused error tracking with strong grouping and deployment context.",
+          "url": "https://rollbar.com/?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Bugsnag",
+          "description": "Bugsnag, now part of SmartBear, offers crash reporting and error monitoring for mobile, web, and backend applications.",
+          "pros": [
+            "Excellent mobile crash reporting for iOS and Android",
+            "Clear release health and stability metrics",
+            "Good workflow integrations for triage"
+          ],
+          "cons": [
+            "Advanced observability features are more limited than broad APM platforms",
+            "Pricing is oriented toward larger teams and higher volumes"
+          ],
+          "bestFor": "Mobile and web teams that prioritize crash stability and release health.",
+          "url": "https://www.bugsnag.com/?ref=flowmatrix"
+        },
+        {
+          "name": "Datadog",
+          "description": "Datadog is a cloud observability platform combining APM, error tracking, logs, infrastructure monitoring, and alerting.",
+          "pros": [
+            "Unified view of errors, traces, logs, and infrastructure metrics",
+            "Powerful dashboards, alerting, and integrations",
+            "Scales across large distributed systems"
+          ],
+          "cons": [
+            "Costs can grow significantly with hosts, custom metrics, and log volume",
+            "Setup and configuration can be complex for small teams"
+          ],
+          "bestFor": "Organizations needing full-stack observability and correlation across services.",
+          "url": "https://www.datadoghq.com/?ref=flowmatrix"
+        },
+        {
+          "name": "New Relic",
+          "description": "New Relic provides application performance monitoring, error tracking, logs, and infrastructure observability in a unified platform.",
+          "pros": [
+            "Broad APM and distributed tracing capabilities",
+            "Generous free tier and usage-based pricing",
+            "Strong integration ecosystem"
+          ],
+          "cons": [
+            "Complex pricing and data ingestion model can be hard to predict",
+            "Interface can feel overwhelming for simple error tracking"
+          ],
+          "bestFor": "Teams that want APM and observability with a free starting tier.",
+          "url": "https://newrelic.com/?ref=flowmatrix"
+        },
+        {
+          "name": "LogRocket",
+          "description": "LogRocket combines frontend session replay with error tracking, performance monitoring, and product analytics.",
+          "pros": [
+            "Session replay makes frontend bugs easier to reproduce",
+            "Good visibility into user journeys and console errors",
+            "Useful for product and engineering collaboration"
+          ],
+          "cons": [
+            "Primarily frontend-focused compared with backend APM suites",
+            "Session replay pricing can be costly at high traffic"
+          ],
+          "bestFor": "Frontend and product teams debugging user-facing issues.",
+          "url": "https://logrocket.com/?ref=flowmatrix"
+        },
+        {
+          "name": "GlitchTip",
+          "description": "GlitchTip is an open-source error tracking platform compatible with Sentry SDKs and suitable for self-hosting.",
+          "pros": [
+            "Open-source and self-hostable for data control",
+            "Sentry SDK compatibility reduces migration effort",
+            "Lower cost for teams willing to manage infrastructure"
+          ],
+          "cons": [
+            "Fewer advanced features than commercial observability platforms",
+            "Self-hosting requires operational maintenance and scaling work"
+          ],
+          "bestFor": "Privacy-conscious or budget-focused teams that want self-hosted error tracking.",
+          "url": "https://glitchtip.com/?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Engineering teams that need error tracking, crash reporting, or full-stack observability beyond Sentry's pricing or feature set.",
+      "pricing": "Free tiers available; paid plans range from about $10/month for small projects to $300+/month for growing teams, with enterprise pricing custom.",
+      "features": [
+        "Exception tracking with stack traces and breadcrumbs",
+        "Release health, crash-free sessions, and deploy tracking",
+        "Alerting and integrations with Slack, Jira, PagerDuty, and GitHub",
+        "Frontend performance monitoring and session replay",
+        "APM, distributed tracing, and log correlation",
+        "Self-hosted and open-source deployment options"
+      ]
+    }
   }
 ]

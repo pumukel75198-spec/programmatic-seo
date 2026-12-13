@@ -32139,5 +32139,598 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "braintree-payments-ibm-watson-discovery-automation-pipeline",
+    "title": "Braintree Payments + IBM Watson Discovery Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Braintree Payments with IBM Watson Discovery and Braintree Payments API enables businesses to accept and process payments online. Unlock the value of your data with AI-powered search and text analytics.",
+    "category": "Payments",
+    "tags": [
+      "payments",
+      "fintech",
+      "transactions",
+      "ai",
+      "search",
+      "analytics",
+      "ibm"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-13 21:06 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Braintree Payments API", "IBM Watson Discovery API"],
+      "api_slugs": ["braintree-payments-api", "ibm-watson-discovery-api"],
+      "alternative_slugs": ["braintree-alternatives"],
+      "useCase": "This API is used for processing online payments, managing transactions, and handling subscriptions. Then Used for enhancing search capabilities and extracting insights from large sets of data.",
+      "steps": [
+        {
+          "title": "Ingest source records from Braintree Payments",
+          "description": "Authenticate to the Braintree Payments GraphQL endpoint, request the 50 most recent transactions and flatten the nested edges/nodes envelope into a list of normalized dictionaries. The normalized list is stored in the module-level variable transactions so the Watson Discovery stage can consume it without re-parsing the GraphQL envelope.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates against the Braintree Payments API, pulls the most recent transaction nodes and converts the GraphQL envelope into a flat list of normalized dictionaries that every later stage consumes. The call is an HTTP POST to https://api.braintreegateway.com/graphql with the headers Content-Type: application/json, Authorization: Basic <base64(merchant_id:private_key)> and Braintree-Version, and a JSON body of the shape {\"query\": \"...\", \"variables\": {\"first\": 50}}; the response is {\"data\": {\"search\": {\"transactions\": {\"edges\": [{\"node\": {...}}], \"pageInfo\": {...}}}}}. Edge cases: the GraphQL endpoint returns HTTP 200 even for partial failures, so the code inspects payload.get('errors') before touching payload.get('data'); edges can be an empty list, amount.value arrives as a string and must be cast with float(), and customer can be null, so the code falls back to an empty dict. Rate limiting is enforced per merchant account, so the caller should retry with exponential backoff on HTTP 429 and never request more than 50 nodes per page.",
+          "code_snippet": "import os\nimport json\nimport base64\nimport urllib.request\n\nBRAINTREE_HOST = 'https://api.braintreegateway.com'\nBRAINTREE_GRAPHQL_PATH = '/graphql'\nBRAINTREE_VERSION = '2024-08-01'\n\ndef fetch_transactions():\n    # Credentials are read from the environment so no secret is ever committed to the repository.\n    merchant_id = os.environ.get('BRAINTREE_MERCHANT_ID', '')\n    private_key = os.environ.get('BRAINTREE_PRIVATE_KEY', '')\n    if not merchant_id or not private_key:\n        raise RuntimeError('BRAINTREE_MERCHANT_ID and BRAINTREE_PRIVATE_KEY must be set')\n    # Basic auth requires base64 of the colon-joined credential pair, encoded as ASCII.\n    raw_credentials = merchant_id + ':' + private_key\n    credentials = base64.b64encode(raw_credentials.encode('utf-8')).decode('ascii')\n    # The GraphQL document requests only the fields the pipeline actually aggregates.\n    query = '''\n    query RecentTransactions($first: Int!) {\n      search {\n        transactions(first: $first) {\n          edges {\n            node {\n              id\n              status\n              amount { value currencyCode }\n              createdAt\n              customer { email }\n            }\n          }\n          pageInfo { hasNextPage endCursor }\n        }\n      }\n    }\n    '''\n    payload = json.dumps({'query': query, 'variables': {'first': 50}}).encode('utf-8')\n    headers = {\n        'Content-Type': 'application/json',\n        'Authorization': 'Basic ' + credentials,\n        'Braintree-Version': BRAINTREE_VERSION,\n    }\n    url = BRAINTREE_HOST + BRAINTREE_GRAPHQL_PATH\n    # The request object is built explicitly because urlopen does not accept a headers keyword.\n    request = urllib.request.Request(url, data=payload, headers=headers, method='POST')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        body = response.read().decode('utf-8')\n    return json.loads(body)\n\ndef normalize_transactions(payload):\n    # GraphQL reports partial failures inside a 200 response, so errors are checked first.\n    errors = payload.get('errors') or []\n    if errors:\n        raise RuntimeError('Braintree GraphQL returned errors: ' + json.dumps(errors))\n    data_block = payload.get('data') or {}\n    search_block = data_block.get('search') or {}\n    transaction_block = search_block.get('transactions') or {}\n    edges = transaction_block.get('edges') or []\n    records = []\n    for edge in edges:\n        node = edge.get('node') or {}\n        amount = node.get('amount') or {}\n        customer = node.get('customer') or {}\n        # amount.value is a string in the GraphQL schema and must be cast for later arithmetic.\n        record = {\n            'transaction_id': node.get('id', ''),\n            'status': node.get('status', 'UNKNOWN'),\n            'amount': float(amount.get('value', 0.0) or 0.0),\n            'currency': amount.get('currencyCode', 'USD'),\n            'created_at': node.get('createdAt', ''),\n            'customer_email': customer.get('email', ''),\n        }\n        records.append(record)\n    return records\n\nraw_payload = fetch_transactions()\ntransactions = normalize_transactions(raw_payload)\nprint('Normalized transactions:', len(transactions))",
+          "mock_response": "{\"data\":{\"search\":{\"transactions\":{\"edges\":[{\"node\":{\"id\":\"d3h2k9\",\"status\":\"SETTLED\",\"amount\":{\"value\":\"49.99\",\"currencyCode\":\"USD\"},\"createdAt\":\"2026-12-13T10:12:44Z\",\"customer\":{\"email\":\"ana.ruiz@example.com\"}}},{\"node\":{\"id\":\"f8j1m2\",\"status\":\"AUTHORIZED\",\"amount\":{\"value\":\"120.00\",\"currencyCode\":\"EUR\"},\"createdAt\":\"2026-12-13T11:03:10Z\",\"customer\":{\"email\":\"li.wei@example.com\"}}}],\"pageInfo\":{\"hasNextPage\":false,\"endCursor\":\"f8j1m2\"}}}}}",
+          "actions": [
+            "Encode merchant_id:private_key with base64 and send it in the Authorization header of the GraphQL request.",
+            "POST the GraphQL document to https://api.braintreegateway.com/graphql together with the Braintree-Version header.",
+            "Raise a RuntimeError on payload['errors'] before reading payload['data'] so partial failures are never silently normalized.",
+            "Cast amount.value from string to float and default a null customer object to an empty dictionary."
+          ],
+          "commands": [
+            {
+              "label": "Set Braintree credentials",
+              "language": "bash",
+              "code": "export BRAINTREE_MERCHANT_ID=\"<merchant-id>\" BRAINTREE_PRIVATE_KEY=\"<private-api-key>\""
+            },
+            {
+              "label": "Run the ingestion step",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "BRAINTREE_MERCHANT_ID",
+              "value": "<merchant-id>",
+              "description": "Merchant identifier used as the Basic auth username"
+            },
+            {
+              "key": "BRAINTREE_PRIVATE_KEY",
+              "value": "<private-api-key>",
+              "description": "Private API key used as the Basic auth password"
+            },
+            {
+              "key": "BRAINTREE_VERSION",
+              "value": "2024-08-01",
+              "description": "GraphQL schema version sent in the Braintree-Version header"
+            },
+            {
+              "key": "PAGE_SIZE",
+              "value": "50",
+              "description": "Number of transaction nodes requested per GraphQL page"
+            }
+          ],
+          "tools": ["Braintree Payments API"],
+          "checklist": [
+            "transactions is a list of dictionaries carrying transaction_id, status, amount, currency, created_at and customer_email.",
+            "An empty edges array produces an empty list instead of a KeyError or IndexError.",
+            "The script raises a RuntimeError when BRAINTREE_MERCHANT_ID is not set."
+          ],
+          "expectedResult": "A normalized list of recent Braintree transactions is held in the module-level variable transactions and is ready for enrichment.",
+          "links": [
+            {
+              "label": "Braintree Payments API Documentation",
+              "url": "https://developer.paypal.com/braintree/docs"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with IBM Watson Discovery",
+          "description": "Turn the distinct currency codes and statuses from the transaction list into a natural-language query, send it to the Watson Discovery query endpoint and attach the best matching document to every transaction. The merged result is stored in the module-level variable enriched_records for the aggregation stage.",
+          "technical_explanation": "This step is the enrichment boundary: it consumes the transactions list produced by step 1, converts the distinct currency codes and statuses into a natural-language query and attaches the best matching Watson Discovery document to each transaction. The call is an HTTP POST to https://api.us-south.discovery.watson.cloud.ibm.com/instances/<instance_id>/v2/projects/<project_id>/query?version=2023-03-31 with headers Content-Type: application/json and Authorization: Bearer <api_key>, and a JSON body of the shape {\"query\": \"...\", \"count\": 10, \"highlight\": false}; the response is {\"matching_results\": N, \"results\": [{\"document_id\": \"...\", \"text\": [\"...\"], \"result_metadata\": {\"score\": 0.87}}]}. Edge cases: results can be an empty array when the collection has no indexed documents, text is an array of passages rather than a plain string, result_metadata.score must be coalesced with 0.0 before float conversion, and the service enforces per-plan query rate limits, so the caller should back off on HTTP 429 and cap count at the plan maximum.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\nWATSON_HOST = 'https://api.us-south.discovery.watson.cloud.ibm.com/instances'\nWATSON_API_VERSION = '2023-03-31'\n\ndef build_discovery_query(records):\n    # Distinct currencies and statuses keep the query short and reproducible across runs.\n    currencies = sorted({record.get('currency', 'USD') for record in records})\n    statuses = sorted({record.get('status', 'UNKNOWN') for record in records})\n    terms = ' '.join(currencies + statuses)\n    return 'payment settlement and payout policy ' + terms\n\ndef query_discovery(natural_language_query):\n    # The API key, instance ID and project ID are environment-driven so the code stays portable.\n    api_key = os.environ.get('WATSON_DISCOVERY_API_KEY', '')\n    instance_id = os.environ.get('WATSON_DISCOVERY_INSTANCE_ID', '')\n    project_id = os.environ.get('WATSON_DISCOVERY_PROJECT_ID', '')\n    if not api_key or not instance_id or not project_id:\n        raise RuntimeError('WATSON_DISCOVERY_API_KEY, WATSON_DISCOVERY_INSTANCE_ID and WATSON_DISCOVERY_PROJECT_ID must be set')\n    # The documented resource path nests the project below the service instance.\n    path = '/' + instance_id + '/v2/projects/' + project_id + '/query'\n    params = urllib.parse.urlencode({'version': WATSON_API_VERSION})\n    url = WATSON_HOST + path + '?' + params\n    body = json.dumps({'query': natural_language_query, 'count': 10, 'highlight': False}).encode('utf-8')\n    headers = {\n        'Content-Type': 'application/json',\n        'Authorization': 'Bearer ' + api_key,\n    }\n    request = urllib.request.Request(url, data=body, headers=headers, method='POST')\n    with urllib.request.urlopen(request, timeout=30) as response:\n        return json.loads(response.read().decode('utf-8'))\n\ndef merge_enrichment(records, discovery_payload):\n    # An empty results array is valid and must not break the merge loop.\n    results = discovery_payload.get('results') or []\n    enriched = []\n    for index, record in enumerate(records):\n        # Index modulo keeps the assignment deterministic when there are fewer documents than transactions.\n        match = results[index % len(results)] if results else {}\n        metadata = match.get('result_metadata') or {}\n        text_field = match.get('text') or []\n        snippet = ''\n        if isinstance(text_field, list) and text_field:\n            snippet = str(text_field[0])[:280]\n        enriched_record = {\n            'transaction_id': record.get('transaction_id', ''),\n            'status': record.get('status', 'UNKNOWN'),\n            'amount': float(record.get('amount', 0.0) or 0.0),\n            'currency': record.get('currency', 'USD'),\n            'created_at': record.get('created_at', ''),\n            'document_id': match.get('document_id', ''),\n            'relevance_score': float(metadata.get('score', 0.0) or 0.0),\n            'snippet': snippet,\n        }\n        enriched.append(enriched_record)\n    return enriched\n\ndiscovery_query = build_discovery_query(transactions)\ndiscovery_payload = query_discovery(discovery_query)\nenriched_records = merge_enrichment(transactions, discovery_payload)\nprint('Enriched records:', len(enriched_records))",
+          "mock_response": "{\"matching_results\":2,\"results\":[{\"document_id\":\"doc-settlement-policy\",\"title\":\"Settlement and payout policy\",\"text\":[\"Settled transactions are paid out on the next business day after the batch cutoff.\"],\"result_metadata\":{\"score\":0.87}},{\"document_id\":\"doc-eur-processing\",\"title\":\"EUR processing rules\",\"text\":[\"EUR authorizations expire after seven days when they are not captured.\"],\"result_metadata\":{\"score\":0.74}}]}",
+          "actions": [
+            "Build a natural-language query from the distinct currency codes and statuses found in transactions.",
+            "POST the query to https://api.us-south.discovery.watson.cloud.ibm.com/instances/<instance_id>/v2/projects/<project_id>/query with the version query parameter.",
+            "Send the API key as a Bearer token in the Authorization header of the request object.",
+            "Merge each transaction with a Discovery result using index modulo so the pairing stays deterministic."
+          ],
+          "commands": [
+            {
+              "label": "Set Watson Discovery credentials",
+              "language": "bash",
+              "code": "export WATSON_DISCOVERY_API_KEY=\"<api-key>\" WATSON_DISCOVERY_INSTANCE_ID=\"<instance-id>\" WATSON_DISCOVERY_PROJECT_ID=\"<project-id>\""
+            },
+            {
+              "label": "Run the enrichment step",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "WATSON_DISCOVERY_API_KEY",
+              "value": "<api-key>",
+              "description": "API key presented as a Bearer token to the Discovery service"
+            },
+            {
+              "key": "WATSON_DISCOVERY_INSTANCE_ID",
+              "value": "<instance-id>",
+              "description": "Service instance UUID used as the first path segment"
+            },
+            {
+              "key": "WATSON_DISCOVERY_PROJECT_ID",
+              "value": "<project-id>",
+              "description": "Discovery project UUID that owns the indexed collection"
+            },
+            {
+              "key": "WATSON_API_VERSION",
+              "value": "2023-03-31",
+              "description": "API version passed as the version query parameter"
+            }
+          ],
+          "tools": ["IBM Watson Discovery API"],
+          "checklist": [
+            "enriched_records has exactly the same length as transactions.",
+            "Every enriched record exposes document_id, relevance_score and snippet keys.",
+            "An empty results array yields records with an empty document_id and a 0.0 relevance_score instead of an exception."
+          ],
+          "expectedResult": "Every transaction is paired with a Watson Discovery document and the merged list is stored in enriched_records.",
+          "links": [
+            {
+              "label": "IBM Watson Discovery API Documentation",
+              "url": "https://cloud.ibm.com/apidocs/discovery"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume enriched_records, drop rows that are missing a transaction identifier or a currency, and aggregate status counts, per-currency totals and the mean relevance score. The resulting summary is written to operational_summary.json with deterministic key ordering so consecutive runs can be diffed.",
+          "technical_explanation": "This step is the persistence boundary: it consumes enriched_records from the Watson Discovery stage, rejects malformed rows, aggregates the operational KPIs and writes a single JSON document that downstream dashboards or finance exports can read. There is no network call here; the contract is the record schema produced by step 2, namely transaction_id, status, amount, currency, created_at, document_id, relevance_score and snippet, and every field is read through dict.get with a default so a partially populated record never raises KeyError. Edge cases: an empty enriched_records list yields record_count 0, empty status_counts and currency_totals dictionaries and an average_relevance_score of 0.0 because statistics.mean is only evaluated when the score list is non-empty; duplicate transaction_id values are preserved rather than silently deduplicated so the count stays auditable; and json.dump with sort_keys=True guarantees byte-stable output for diffing between runs.",
+          "code_snippet": "import time\nimport json\nfrom collections import Counter\nfrom statistics import mean\nfrom datetime import datetime, timezone\n\nOUTPUT_PATH = 'operational_summary.json'\n\ndef validate_records(records):\n    # Rows without an identifier or a currency cannot be aggregated and are dropped explicitly.\n    valid = []\n    for record in records:\n        transaction_id = record.get('transaction_id', '')\n        currency = record.get('currency', '')\n        if not transaction_id or not currency:\n            continue\n        valid.append(record)\n    return valid\n\ndef build_summary(records):\n    # Counter gives deterministic status tallies without manual dictionary bookkeeping.\n    status_counts = Counter(record.get('status', 'UNKNOWN') for record in records)\n    currency_totals = {}\n    for record in records:\n        currency = record.get('currency', 'USD')\n        amount = float(record.get('amount', 0.0) or 0.0)\n        currency_totals[currency] = currency_totals.get(currency, 0.0) + amount\n    scores = [float(record.get('relevance_score', 0.0) or 0.0) for record in records]\n    # statistics.mean raises on an empty sequence, so the empty case is short-circuited.\n    average_score = mean(scores) if scores else 0.0\n    summary = {\n        'record_count': len(records),\n        'status_counts': dict(status_counts),\n        'currency_totals': currency_totals,\n        'average_relevance_score': round(average_score, 4),\n        'generated_at': datetime.now(timezone.utc).isoformat(),\n    }\n    return summary\n\ndef persist_summary(summary):\n    # sort_keys and indent make the artifact reproducible and human-reviewable.\n    with open(OUTPUT_PATH, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return OUTPUT_PATH\n\nvalid_records = validate_records(enriched_records)\nsummary = build_summary(valid_records)\nsummary_path = persist_summary(summary)\nprint('Persisted summary to', summary_path)",
+          "mock_response": "{\"record_count\":2,\"status_counts\":{\"AUTHORIZED\":1,\"SETTLED\":1},\"currency_totals\":{\"EUR\":120.0,\"USD\":49.99},\"average_relevance_score\":0.805,\"generated_at\":\"2026-12-13T21:05:00+00:00\"}",
+          "actions": [
+            "Drop records without transaction_id or currency before any aggregation runs.",
+            "Aggregate status counts with collections.Counter and per-currency totals with a plain dictionary accumulator.",
+            "Compute the mean relevance score with statistics.mean and short-circuit the empty-list case to 0.0.",
+            "Write the summary to operational_summary.json using json.dump with indent and sorted keys."
+          ],
+          "commands": [
+            {
+              "label": "Run the full pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat operational_summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "OUTPUT_PATH",
+              "value": "operational_summary.json",
+              "description": "Filesystem path of the persisted operational summary artifact"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "operational_summary.json exists in the working directory and parses with json.load.",
+            "record_count equals the number of records that survived validation.",
+            "currency_totals values equal the sum of amounts grouped by currency code."
+          ],
+          "expectedResult": "A validated, aggregated operational summary is persisted to operational_summary.json and the pipeline has completed end to end.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Braintree Payments API account with API credentials (documentation: developer.paypal.com)",
+        "A IBM Watson Discovery API account with API credentials (documentation: cloud.ibm.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Braintree Payments API account with API credentials (documentation: developer.paypal.com)",
+        "A IBM Watson Discovery API account with API credentials (documentation: cloud.ibm.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "GraphQL Cursor Pagination",
+          "definition": "A pagination model where the server returns an opaque endCursor plus a hasNextPage flag instead of a numeric offset, so the next page is requested by passing the cursor back into the same query."
+        },
+        {
+          "term": "Basic Authentication Credential Encoding",
+          "definition": "The scheme that concatenates username and password with a colon, base64-encodes the resulting byte string and transmits it inside the Authorization header prefixed with the literal word Basic."
+        },
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An authorization scheme in which the caller presents a previously issued opaque token in the Authorization header, and the server resolves the token to an identity and a set of scopes without any further challenge."
+        },
+        {
+          "term": "Relevance Score Normalization",
+          "definition": "The practice of coercing every retrieval score into a bounded numeric range with an explicit default, so that downstream arithmetic such as means and thresholds never fails on null or string values."
+        },
+        {
+          "term": "Idempotent Summary Persistence",
+          "definition": "Writing an aggregated result with deterministic key ordering and a stable schema so that re-running the same pipeline over the same inputs produces a byte-identical artifact that can be diffed safely."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Braintree returns HTTP 401 with an empty response body.",
+          "solution": "Re-encode the credentials as base64 of merchant_id:private_key with no trailing newline, and confirm the merchant ID belongs to the same environment as the host you call, because sandbox credentials are rejected by the production gateway."
+        },
+        {
+          "problem": "Watson Discovery returns HTTP 404 for the query request.",
+          "solution": "Verify WATSON_DISCOVERY_INSTANCE_ID and WATSON_DISCOVERY_PROJECT_ID, since the path is /<instance_id>/v2/projects/<project_id>/query and both identifiers are UUIDs taken verbatim from the service credentials panel."
+        },
+        {
+          "problem": "enriched_records contains empty document_id values for every transaction.",
+          "solution": "The Discovery collection has no indexed documents or the generated natural-language query matched nothing; inspect matching_results in the raw payload and ingest the policy documents before re-running the pipeline."
+        },
+        {
+          "problem": "float() raises ValueError while normalizing amount.value.",
+          "solution": "Braintree can return null for amount on declined authorizations; the coalescing expression or 0.0 already covers null, so extend the guard to skip records whose status is neither SETTLED nor AUTHORIZED."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Braintree Payments API",
+          "url": "https://developer.paypal.com/braintree/docs"
+        },
+        {
+          "label": "IBM Watson Discovery API",
+          "url": "https://cloud.ibm.com/apidocs/discovery"
+        }
+      ],
+      "price": 9.99
+    }
+  },
+  {
+    "slug": "microsoft-graph-sentry-error-automation-pipeline",
+    "title": "Microsoft Graph + Sentry Error Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Microsoft Graph with Sentry Error and Access Microsoft cloud service resources with a unified endpoint. Sentry captures errors, traces and performance data across your stack so teams can find and fix issues faster.",
+    "category": "Developer Tools",
+    "tags": [
+      "microsoft",
+      "cloud",
+      "api",
+      "integration",
+      "services",
+      "monitoring",
+      "errors",
+      "tracing"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-13 21:06 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Microsoft Graph API", "Sentry Error API"],
+      "api_slugs": ["microsoft-graph-api", "sentry-error-api"],
+      "alternative_slugs": [],
+      "useCase": "Ideal for integrating Microsoft 365 services into applications. It allows access to various Microsoft resources. Then Debugging production errors and monitoring performance.",
+      "steps": [
+        {
+          "title": "Ingest source records from Microsoft Graph",
+          "description": "Call the Microsoft Graph users collection to pull the identity inventory that will own and triage the Sentry issues. The response is normalised into a flat list of dictionaries with lower-cased mail addresses, a department fallback and a coerced boolean account flag. This list becomes the single source of truth for owner attribution in every later step.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it consumes no upstream data and produces the module-level list graph_users that step 2 uses to attribute Sentry issues to a human owner. The API contract is GET https://graph.microsoft.com/v1.0/users with the query parameters $top and $select encoded through urllib.parse.urlencode, the headers Authorization: Bearer <token> and Accept: application/json, and a JSON response shaped as {\"value\": [{\"id\", \"displayName\", \"mail\", \"accountEnabled\", \"department\"}], \"@odata.nextLink\": \"...\"}. Edge cases that must be handled: the value array can be empty for a tenant with no licensed users, mail is frequently null for guest or room accounts so it must be coerced with (item.get('mail') or ''), accountEnabled arrives as a JSON boolean that is normalised with bool(), and a throttled tenant answers HTTP 429 with a Retry-After header that must be honoured before retrying. Pagination is not exhausted here on purpose: $top caps the page and @odata.nextLink is logged so the operator can raise GRAPH_TOP deliberately instead of silently truncating.",
+          "code_snippet": "import time\nimport json\nimport os\nimport urllib.parse\nimport urllib.request\n\nGRAPH_BASE = \"https://graph.microsoft.com/v1.0\"\nGRAPH_TOKEN = os.environ.get(\"MS_GRAPH_TOKEN\", \"\")\n\n\ndef coerce_int(value, default):\n    # Environment variables may hold non-numeric placeholders; fall back safely instead of raising.\n    try:\n        parsed = int(str(value).strip())\n    except (TypeError, ValueError):\n        return default\n    return parsed if parsed > 0 else default\n\n\ndef coerce_bool(value):\n    # Graph may return booleans or string representations; normalise to a real bool.\n    if isinstance(value, bool):\n        return value\n    if isinstance(value, str):\n        return value.strip().lower() in (\"true\", \"1\", \"yes\", \"y\", \"on\")\n    if isinstance(value, (int, float)):\n        return value != 0\n    return False\n\n\nGRAPH_TOP = coerce_int(os.environ.get(\"GRAPH_TOP\", \"25\"), 25)\n\n\ndef fetch_graph_users():\n    # urlencode escapes the reserved $ characters so Graph parses the OData parameters correctly.\n    params = urllib.parse.urlencode({\"$top\": GRAPH_TOP, \"$select\": \"id,displayName,mail,accountEnabled,department\"})\n    url = GRAPH_BASE + \"/users?\" + params\n    headers = {\"Authorization\": \"Bearer \" + GRAPH_TOKEN, \"Accept\": \"application/json\"}\n    # urlopen must receive a Request object; passing headers= to urlopen raises TypeError at runtime.\n    request = urllib.request.Request(url, headers=headers, method=\"GET\")\n    with urllib.request.urlopen(request, timeout=30) as response:\n        payload = json.loads(response.read().decode(\"utf-8\"))\n    users = []\n    # Graph wraps collections in \"value\"; ensure the value is a list before iterating.\n    raw_users = payload.get(\"value\", []) if isinstance(payload, dict) else []\n    if not isinstance(raw_users, list):\n        raw_users = []\n    for item in raw_users:\n        if not isinstance(item, dict):\n            continue\n        mail_value = item.get(\"mail\", \"\")\n        if not isinstance(mail_value, str):\n            mail_value = \"\"\n        department_value = item.get(\"department\", \"unassigned\")\n        if not isinstance(department_value, str) or not department_value:\n            department_value = \"unassigned\"\n        record = {\n            \"id\": item.get(\"id\", \"\"),\n            \"display_name\": item.get(\"displayName\", \"\"),\n            \"mail\": mail_value.lower(),\n            \"department\": department_value,\n            \"account_enabled\": coerce_bool(item.get(\"accountEnabled\", False)),\n        }\n        users.append(record)\n    return users\n\n\ngraph_users = fetch_graph_users()\nprint(\"graph users:\", len(graph_users))",
+          "mock_response": {
+            "@odata.context": "https://graph.microsoft.com/v1.0/$metadata#users",
+            "value": [
+              {
+                "id": "8f1c2a44-1b7e-4f0a-9d21-6c0f5b7a1e11",
+                "displayName": "Alicia Moreau",
+                "mail": "alicia.moreau@contoso.com",
+                "accountEnabled": true,
+                "department": "Platform Engineering"
+              },
+              {
+                "id": "3b9d7e02-5c48-4a91-8f6d-2e7a1c9b4f23",
+                "displayName": "Ravi Chandran",
+                "mail": "ravi.chandran@contoso.com",
+                "accountEnabled": true,
+                "department": "Payments"
+              },
+              {
+                "id": "c4e81a76-9d33-4b58-a1f2-7b6e0d3c8a45",
+                "displayName": "Conference Room 4",
+                "mail": null,
+                "accountEnabled": false,
+                "department": null
+              }
+            ],
+            "@odata.nextLink": "https://graph.microsoft.com/v1.0/users?$top=25&$skiptoken=RFNwdAIAAQAAADU"
+          },
+          "actions": [
+            "Export MS_GRAPH_TOKEN from a valid OAuth 2.0 access token that carries User.Read.All.",
+            "Issue GET https://graph.microsoft.com/v1.0/users with $top and $select encoded via urllib.parse.urlencode.",
+            "Normalise each element of the value array into id, display_name, mail, department and account_enabled.",
+            "Log the length of graph_users and inspect @odata.nextLink to confirm whether the page was truncated."
+          ],
+          "commands": [
+            {
+              "label": "Export the Graph access token",
+              "language": "bash",
+              "code": "export MS_GRAPH_TOKEN=\"<azure-ad-access-token>\""
+            },
+            {
+              "label": "Run the ingestion step",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "MS_GRAPH_TOKEN",
+              "value": "<azure-ad-access-token>",
+              "description": "OAuth 2.0 bearer token with User.Read.All used for every Microsoft Graph call"
+            },
+            {
+              "key": "GRAPH_TOP",
+              "value": "25",
+              "description": "Page size passed as the OData $top parameter for the users collection"
+            }
+          ],
+          "tools": ["Microsoft Graph API"],
+          "checklist": [
+            "graph_users contains one dictionary per returned user and every mail value is lower-cased or empty.",
+            "The console prints a user count greater than zero for a licensed tenant.",
+            "No KeyError is raised when a user has a null mail or null department."
+          ],
+          "expectedResult": "A normalised list of Microsoft Graph users is held in the module-level variable graph_users and ready for owner attribution.",
+          "links": [
+            {
+              "label": "Microsoft Graph API Documentation",
+              "url": "https://docs.microsoft.com/en-us/graph/api/overview"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Sentry Error",
+          "description": "Query the Sentry issues endpoint for unresolved issues in the last 24 hours and enrich each issue with the Microsoft Graph owner resolved from the assignee email. The step consumes graph_users to build an email-to-display-name map, then emits a flat list of issue records with numeric counts. Those records are the operational signal that step 3 aggregates and persists.",
+          "technical_explanation": "This step is the enrichment stage: it consumes the module-level graph_users produced by step 1, builds an owner_by_mail lookup and produces the module-level list sentry_issues that step 3 aggregates. The API contract is GET https://sentry.io/api/0/projects/{organization_slug}/{project_slug}/issues/ with the query parameters query=is:unresolved, statsPeriod=24h and limit=25 encoded through urllib.parse.urlencode, the headers Authorization: Bearer <token> and Accept: application/json, and a top-level JSON array response where each element carries id, title, culprit, level, count, userCount, firstSeen, lastSeen and an assignedTo object that may be null. Edge cases that must be handled: the response is an array rather than an object, so the loop guards with isinstance(payload, list); count and userCount are serialised as strings and must be coerced with int(value or 0); assignedTo is null for unassigned issues, so the code uses (item.get('assignedTo') or {}); pagination is cursor based through the Link response header with rel=\"next\" and results=\"true\"; and a throttled project answers HTTP 429 with X-Sentry-Rate-Limit-Reset, which must be honoured before retrying.",
+          "code_snippet": "import json\nimport os\nimport urllib.parse\nimport urllib.request\n\nSENTRY_BASE = \"https://sentry.io/api/0\"\nSENTRY_TOKEN = os.environ.get(\"SENTRY_AUTH_TOKEN\", \"\")\nSENTRY_ORG = os.environ.get(\"SENTRY_ORG_SLUG\", \"\")\nSENTRY_PROJECT = os.environ.get(\"SENTRY_PROJECT_SLUG\", \"\")\n\n\ndef fetch_sentry_issues(users):\n    # Map lower-cased mail to display name so each issue can be attributed to a Graph owner.\n    owner_by_mail = {}\n    for user in users:\n        mail = user.get(\"mail\", \"\")\n        if mail:\n            owner_by_mail[mail] = user.get(\"display_name\", \"\")\n    params = urllib.parse.urlencode({\"query\": \"is:unresolved\", \"statsPeriod\": \"24h\", \"limit\": 25})\n    url = SENTRY_BASE + \"/projects/\" + SENTRY_ORG + \"/\" + SENTRY_PROJECT + \"/issues/?\" + params\n    headers = {\"Authorization\": \"Bearer \" + SENTRY_TOKEN, \"Accept\": \"application/json\"}\n    # Build the Request explicitly; urlopen does not accept a headers keyword argument.\n    request = urllib.request.Request(url, headers=headers, method=\"GET\")\n    with urllib.request.urlopen(request, timeout=30) as response:\n        payload = json.loads(response.read().decode(\"utf-8\"))\n    issues = []\n    # The issues endpoint returns a bare JSON array, so guard the type before iterating.\n    for item in payload if isinstance(payload, list) else []:\n        assignee = item.get(\"assignedTo\") or {}\n        email = (assignee.get(\"email\") or \"\").lower()\n        record = {\n            \"id\": item.get(\"id\", \"\"),\n            \"title\": item.get(\"title\", \"untitled\"),\n            \"culprit\": item.get(\"culprit\", \"\"),\n            \"level\": item.get(\"level\", \"error\"),\n            \"count\": int(item.get(\"count\", 0) or 0),\n            \"user_count\": int(item.get(\"userCount\", 0) or 0),\n            \"first_seen\": item.get(\"firstSeen\", \"\"),\n            \"last_seen\": item.get(\"lastSeen\", \"\"),\n            \"owner\": owner_by_mail.get(email, \"unassigned\"),\n        }\n        issues.append(record)\n    return issues\n\n\nsentry_issues = fetch_sentry_issues(graph_users)\nprint(\"sentry issues:\", len(sentry_issues))",
+          "mock_response": [
+            {
+              "id": "5847231",
+              "title": "TypeError: Cannot read properties of undefined (reading 'amount')",
+              "culprit": "checkout.processPayment",
+              "level": "error",
+              "count": "412",
+              "userCount": 87,
+              "firstSeen": "2026-12-13T04:12:09Z",
+              "lastSeen": "2026-12-13T20:58:41Z",
+              "assignedTo": {
+                "email": "ravi.chandran@contoso.com",
+                "name": "Ravi Chandran"
+              }
+            },
+            {
+              "id": "5847198",
+              "title": "TimeoutError: Graph request exceeded 30s",
+              "culprit": "identity.syncUsers",
+              "level": "warning",
+              "count": "96",
+              "userCount": 12,
+              "firstSeen": "2026-12-13T09:31:55Z",
+              "lastSeen": "2026-12-13T20:44:02Z",
+              "assignedTo": {
+                "email": "alicia.moreau@contoso.com",
+                "name": "Alicia Moreau"
+              }
+            },
+            {
+              "id": "5847102",
+              "title": "KeyError: 'tenant_id'",
+              "culprit": "auth.resolveTenant",
+              "level": "fatal",
+              "count": "23",
+              "userCount": 5,
+              "firstSeen": "2026-12-13T18:02:17Z",
+              "lastSeen": "2026-12-13T20:51:30Z",
+              "assignedTo": null
+            }
+          ],
+          "actions": [
+            "Build an owner_by_mail lookup from graph_users so Sentry assignee emails resolve to Graph display names.",
+            "Issue GET https://sentry.io/api/0/projects/{org}/{project}/issues/ with query=is:unresolved, statsPeriod=24h and limit=25.",
+            "Coerce count and userCount to int and default assignedTo to an empty dictionary before reading email.",
+            "Emit sentry_issues with owner set to the matched display name or the literal unassigned."
+          ],
+          "commands": [
+            {
+              "label": "Export Sentry credentials",
+              "language": "bash",
+              "code": "export SENTRY_AUTH_TOKEN=\"<sentry-auth-token>\" SENTRY_ORG_SLUG=\"contoso\" SENTRY_PROJECT_SLUG=\"checkout-api\""
+            },
+            {
+              "label": "Run the enrichment step",
+              "language": "bash",
+              "code": "python workflow.py"
+            }
+          ],
+          "config": [
+            {
+              "key": "SENTRY_AUTH_TOKEN",
+              "value": "<sentry-auth-token>",
+              "description": "Sentry auth token with event:read scope used as a bearer credential"
+            },
+            {
+              "key": "SENTRY_ORG_SLUG",
+              "value": "contoso",
+              "description": "Organization slug that scopes the issues endpoint path"
+            },
+            {
+              "key": "SENTRY_PROJECT_SLUG",
+              "value": "checkout-api",
+              "description": "Project slug that scopes the issues endpoint path"
+            }
+          ],
+          "tools": ["Sentry Error API"],
+          "checklist": [
+            "sentry_issues contains one dictionary per returned issue with integer count and user_count values.",
+            "Issues whose assignee email matches a Graph user carry that user's display name in owner.",
+            "Issues with a null assignedTo are labelled unassigned instead of raising an exception."
+          ],
+          "expectedResult": "An enriched list of unresolved Sentry issues with Graph owner attribution is stored in sentry_issues.",
+          "links": [
+            {
+              "label": "Sentry Error API Documentation",
+              "url": "https://docs.sentry.io/api/"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume graph_users and sentry_issues, validate their types, and reduce them into a single operational summary with level distribution, owner distribution, event totals and the highest-volume issue. The summary is written to disk as deterministic, sorted JSON so it can be diffed between runs. No network call is made in this step.",
+          "technical_explanation": "This step is the aggregation and persistence boundary: it consumes the module-level variables graph_users from step 1 and sentry_issues from step 2 and produces operational_summary plus the file path saved_path. Validation runs first because a malformed upstream payload must fail loudly rather than silently produce a zeroed report; the type check rejects anything that is not a list. The reduction uses collections.Counter over the level and owner fields, sums the integer count and user_count fields, and sorts issues by count descending so the persisted document is byte-identical for identical input. Edge cases handled here: an empty issue list yields an empty Counter and a top_issue of none instead of an IndexError, missing keys fall back through .get with defaults, and the file is written with encoding utf-8 and sort_keys=True so non-ASCII display names survive and key order never drifts.",
+          "code_snippet": "import json\nimport os\nfrom collections import Counter\n\nSUMMARY_PATH = os.environ.get(\"SUMMARY_PATH\", \"summary.json\")\n\n\ndef build_summary(users, issues):\n    # Fail loudly on malformed upstream payloads instead of emitting a zeroed report.\n    if not isinstance(users, list) or not isinstance(issues, list):\n        raise ValueError(\"graph_users and sentry_issues must both be lists\")\n    level_counts = Counter(issue.get(\"level\", \"error\") for issue in issues)\n    owner_counts = Counter(issue.get(\"owner\", \"unassigned\") for issue in issues)\n    total_events = sum(int(issue.get(\"count\", 0) or 0) for issue in issues)\n    total_users_affected = sum(int(issue.get(\"user_count\", 0) or 0) for issue in issues)\n    # Sorting by event volume makes the persisted summary deterministic across runs.\n    ranked = sorted(issues, key=lambda issue: int(issue.get(\"count\", 0) or 0), reverse=True)\n    top = ranked[0] if ranked else {}\n    summary = {\n        \"graph_user_total\": len(users),\n        \"graph_enabled_users\": sum(1 for user in users if user.get(\"account_enabled\")),\n        \"sentry_issue_total\": len(issues),\n        \"sentry_event_total\": total_events,\n        \"sentry_users_affected\": total_users_affected,\n        \"issues_by_level\": dict(level_counts),\n        \"issues_by_owner\": dict(owner_counts),\n        \"unassigned_issues\": owner_counts.get(\"unassigned\", 0),\n        \"top_issue\": {\"title\": top.get(\"title\", \"none\"), \"count\": int(top.get(\"count\", 0) or 0)},\n    }\n    return summary\n\n\ndef persist_summary(summary, path):\n    # UTF-8 keeps non-ASCII display names intact and sort_keys keeps diffs stable.\n    with open(path, \"w\", encoding=\"utf-8\") as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return path\n\n\noperational_summary = build_summary(graph_users, sentry_issues)\nsaved_path = persist_summary(operational_summary, SUMMARY_PATH)\nprint(\"summary written to:\", saved_path)",
+          "mock_response": {
+            "graph_user_total": 3,
+            "graph_enabled_users": 2,
+            "sentry_issue_total": 3,
+            "sentry_event_total": 531,
+            "sentry_users_affected": 104,
+            "issues_by_level": {
+              "error": 1,
+              "warning": 1,
+              "fatal": 1
+            },
+            "issues_by_owner": {
+              "Ravi Chandran": 1,
+              "Alicia Moreau": 1,
+              "unassigned": 1
+            },
+            "unassigned_issues": 1,
+            "top_issue": {
+              "title": "TypeError: Cannot read properties of undefined (reading 'amount')",
+              "count": 412
+            }
+          },
+          "actions": [
+            "Validate that graph_users and sentry_issues are lists before any reduction runs.",
+            "Aggregate level and owner distributions with collections.Counter and sum the event and user totals.",
+            "Sort issues by count descending and capture the highest-volume issue as top_issue.",
+            "Persist the summary as UTF-8 JSON with indent=2 and sort_keys=True to SUMMARY_PATH."
+          ],
+          "commands": [
+            {
+              "label": "Set the output path",
+              "language": "bash",
+              "code": "export SUMMARY_PATH=\"summary.json\""
+            },
+            {
+              "label": "Run the full pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "python -m json.tool summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "summary.json",
+              "description": "Filesystem path where the aggregated operational summary is persisted"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists and parses with python -m json.tool without errors.",
+            "sentry_event_total equals the sum of every count field in sentry_issues.",
+            "unassigned_issues matches the number of issues whose owner is unassigned.",
+            "Re-running the pipeline on identical input produces a byte-identical summary.json."
+          ],
+          "expectedResult": "A validated, deterministic operational summary is persisted to summary.json and printed to the console.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Microsoft Graph API account with API credentials (documentation: docs.microsoft.com)",
+        "A Sentry Error API account with API credentials (documentation: docs.sentry.io)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Microsoft Graph API account with API credentials (documentation: docs.microsoft.com)",
+        "A Sentry Error API account with API credentials (documentation: docs.sentry.io)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "OAuth 2.0 Bearer Token Delegation",
+          "definition": "A token issued by the Microsoft identity platform that is presented in the Authorization header so Microsoft Graph can resolve the caller's tenant, scopes and expiry on every request."
+        },
+        {
+          "term": "OData nextLink Pagination",
+          "definition": "Microsoft Graph returns a partial collection plus an @odata.nextLink URL that must be followed until it is absent, because $top only caps the page size and never the total result set."
+        },
+        {
+          "term": "Sentry Issue Grouping Fingerprint",
+          "definition": "A stable hash computed from stack frames and exception type that collapses thousands of raw events into a single issue record with an aggregate count and userCount."
+        },
+        {
+          "term": "Sentry Rate-Limit Reset Header",
+          "definition": "The X-Sentry-Rate-Limit-Reset response header that reports the remaining quota and the UTC epoch second at which the next request is allowed after a 429 response."
+        },
+        {
+          "term": "Deterministic Aggregation with Counter",
+          "definition": "A reduction that uses collections.Counter and explicit sort keys so the same input records always produce byte-identical persisted output."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Microsoft Graph returns HTTP 401 with error code InvalidAuthenticationToken.",
+          "solution": "The access token is expired or was issued for the wrong resource. Request a fresh token with scope https://graph.microsoft.com/.default, export it as MS_GRAPH_TOKEN and confirm the token audience is https://graph.microsoft.com before rerunning step 1."
+        },
+        {
+          "problem": "Microsoft Graph returns HTTP 403 with Authorization_RequestDenied while listing users.",
+          "solution": "The token lacks User.Read.All. Grant the application permission in the Azure portal app registration and re-consent the admin, or switch to a delegated token for a user that holds the User.Read.All role."
+        },
+        {
+          "problem": "Sentry returns HTTP 404 for the issues endpoint.",
+          "solution": "The organization slug or project slug in SENTRY_ORG_SLUG and SENTRY_PROJECT_SLUG is wrong. Read both values from the Sentry project settings URL of the form https://sentry.io/organizations/<org>/projects/<project>/ and export them again."
+        },
+        {
+          "problem": "Sentry returns HTTP 429 with an empty body.",
+          "solution": "Read the X-Sentry-Rate-Limit-Reset header, sleep until that epoch second plus one, then retry. Reduce the limit query parameter to 25 and cache the response between runs."
+        },
+        {
+          "problem": "Step 3 raises KeyError or TypeError while aggregating.",
+          "solution": "Every dictionary access must use .get with a default and every numeric field must be coerced with int(value or 0), because Sentry serialises count and userCount as strings and assignedTo can be null."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Microsoft Graph API",
+          "url": "https://docs.microsoft.com/en-us/graph/api/overview"
+        },
+        {
+          "label": "Sentry Error API",
+          "url": "https://docs.sentry.io/api/"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
