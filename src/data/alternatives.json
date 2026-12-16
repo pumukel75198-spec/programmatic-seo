@@ -12479,5 +12479,83 @@
         "Self-hosted and open-source deployment options"
       ]
     }
+  },
+  {
+    "slug": "yelp-alternatives",
+    "title": "Yelp Alternatives",
+    "description": "This page compares Yelp alternatives for local business discovery, reviews, listings, and geodata. It covers free and paid options for consumers, businesses, and developers. Each alternative includes strengths, tradeoffs, and official links.",
+    "category": "Geodata",
+    "tags": ["local search", "business reviews", "geodata", "mapping"],
+    "details": {
+      "original": "Yelp",
+      "alternatives": [
+        {
+          "name": "Google Maps",
+          "description": "Google Maps is a mapping and local discovery platform with business listings, reviews, and navigation.",
+          "pros": [
+            "Huge user base and strong local search coverage",
+            "Free business profiles with navigation and map tools"
+          ],
+          "cons": [
+            "Review moderation can be inconsistent",
+            "Limited advanced geodata export for custom analysis"
+          ],
+          "bestFor": "Businesses and users needing broad local discovery, reviews, and navigation.",
+          "url": "https://www.google.com/maps?ref=flowmatrix",
+          "recommended": true
+        },
+        {
+          "name": "Foursquare",
+          "description": "Foursquare is a location intelligence and POI data platform with venue discovery and developer APIs.",
+          "pros": [
+            "Rich point-of-interest data and location APIs",
+            "Useful venue recommendations and brand location tools"
+          ],
+          "cons": [
+            "Consumer review depth is generally lower than Yelp",
+            "Business and developer tools can be complex for beginners"
+          ],
+          "bestFor": "Developers and brands needing POI data and location intelligence.",
+          "url": "https://foursquare.com?ref=flowmatrix"
+        },
+        {
+          "name": "OpenStreetMap",
+          "description": "OpenStreetMap is an open, editable map database used for geodata, mapping, and location-based applications.",
+          "pros": [
+            "Open geodata with flexible licensing",
+            "Community-editable and suitable for custom geospatial projects"
+          ],
+          "cons": [
+            "No built-in business review community",
+            "Data quality and completeness vary by region"
+          ],
+          "bestFor": "Teams needing open map data and custom geospatial applications.",
+          "url": "https://www.openstreetmap.org?ref=flowmatrix"
+        },
+        {
+          "name": "Yellow Pages",
+          "description": "Yellow Pages is an established local business directory with listings, contact details, and advertising options.",
+          "pros": [
+            "Long-standing business directory with broad local listings",
+            "Advertising and listing options for local businesses"
+          ],
+          "cons": [
+            "Less modern user experience than newer platforms",
+            "Smaller review community than major local search sites"
+          ],
+          "bestFor": "Local businesses seeking directory listings and traditional local advertising.",
+          "url": "https://www.yellowpages.com?ref=flowmatrix"
+        }
+      ],
+      "bestFor": "Local businesses, researchers, and developers looking for Yelp-style local discovery, reviews, or geospatial data.",
+      "pricing": "Free to $500/month for business listings and advertising.",
+      "features": [
+        "Local business search",
+        "Reviews and ratings",
+        "Map-based discovery",
+        "Business listing management",
+        "Geospatial data access"
+      ]
+    }
   }
 ]

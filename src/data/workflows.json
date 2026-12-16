@@ -32732,5 +32732,253 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "sentry-error-yelp-fusion-automation-pipeline",
+    "title": "Sentry Error + Yelp Fusion Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects Sentry Error with Yelp Fusion and Sentry captures errors, traces and performance data across your stack so teams can find and fix issues faster. Access Yelp's extensive business database for reviews, ratings, and more.",
+    "category": "Observability",
+    "tags": [
+      "monitoring",
+      "errors",
+      "tracing",
+      "performance",
+      "business",
+      "reviews",
+      "geolocation"
+    ],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-16 16:49 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": ["Sentry Error API", "Yelp Fusion API"],
+      "api_slugs": ["sentry-error-api", "yelp-fusion-api"],
+      "alternative_slugs": [],
+      "useCase": "Debugging production errors and monitoring performance. Then Use to integrate Yelp's business data, including reviews and ratings, into your applications.",
+      "steps": [
+        {
+          "title": "Ingest source records from Sentry Error",
+          "description": "Authenticate to Sentry, read unresolved issues for one organization and project, and normalize the raw API array into flat records. The normalized list becomes the module-level variable sentry_issues and is consumed by the Yelp enrichment step.",
+          "technical_explanation": "This step is the ingestion boundary of the pipeline: it authenticates to Sentry, reads unresolved issues for one organization and project, and converts the raw API array into normalized records that later steps can aggregate without re-parsing Sentry-specific fields. The contract is a GET request to https://sentry.io/api/0/projects/{organization_slug}/{project_slug}/issues/ with query parameters query, limit and statsPeriod, an Authorization: Bearer <SENTRY_AUTH_TOKEN> header and an Accept: application/json header; the response is a JSON array whose objects contain id, title, culprit, level, count, userCount, lastSeen and permalink. Edge cases include HTTP 401 for missing or expired tokens, HTTP 429 with Retry-After for rate limiting, Link-header pagination when the result set exceeds the limit, an empty array when no issues match, and numeric fields that may arrive as strings or null, which is why count and userCount are coerced with int(... or 0).",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\n# Keep the public Sentry host as a constant so the resource path stays explicit.\nSENTRY_BASE_URL = 'https://sentry.io/api/0'\n\ndef fetch_sentry_issues():\n    # Read every credential and project-specific value from the environment.\n    token = os.environ.get('SENTRY_AUTH_TOKEN', '')\n    org = os.environ.get('SENTRY_ORG', '')\n    project = os.environ.get('SENTRY_PROJECT', '')\n    if not token or not org or not project:\n        raise RuntimeError('SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT must be set')\n    # Use documented query parameters instead of embedding filters in the path.\n    query = os.environ.get('SENTRY_QUERY', 'is:unresolved')\n    stats_period = os.environ.get('SENTRY_STATS_PERIOD', '24h')\n    params = urllib.parse.urlencode({'query': query, 'limit': 25, 'statsPeriod': stats_period})\n    url = f'{SENTRY_BASE_URL}/projects/{org}/{project}/issues/?{params}'\n    # Build the Request explicitly because urlopen does not accept a headers keyword.\n    request = urllib.request.Request(url, headers={'Authorization': f'Bearer {token}', 'Accept': 'application/json'})\n    with urllib.request.urlopen(request, timeout=30) as response:\n        if response.status != 200:\n            raise RuntimeError(f'Sentry API returned HTTP {response.status}')\n        payload = json.loads(response.read().decode('utf-8'))\n    issues = []\n    # Sentry returns a JSON array; guard against an unexpected object shape.\n    for item in payload if isinstance(payload, list) else []:\n        # Normalize numeric fields so later aggregation never sees strings or nulls.\n        record = {\n            'issue_id': str(item.get('id', '')),\n            'title': item.get('title', ''),\n            'culprit': item.get('culprit', ''),\n            'level': item.get('level', 'error'),\n            'count': int(item.get('count', 0) or 0),\n            'user_count': int(item.get('userCount', 0) or 0),\n            'last_seen': item.get('lastSeen', ''),\n            'permalink': item.get('permalink', ''),\n        }\n        issues.append(record)\n    return issues\n\nsentry_issues = fetch_sentry_issues()\nissue_count = len(sentry_issues)\nprint(f'Fetched {issue_count} Sentry issues')",
+          "mock_response": "[{\"id\":\"4501\",\"title\":\"TypeError: Cannot read properties of undefined\",\"culprit\":\"checkout.payment.process\",\"level\":\"error\",\"count\":\"128\",\"userCount\":\"74\",\"lastSeen\":\"2026-12-16T16:40:00Z\",\"permalink\":\"https://sentry.io/organizations/acme/issues/4501/\"},{\"id\":\"4502\",\"title\":\"TimeoutError: upstream request timed out\",\"culprit\":\"inventory.sync.fetch\",\"level\":\"warning\",\"count\":\"43\",\"userCount\":\"21\",\"lastSeen\":\"2026-12-16T16:35:00Z\",\"permalink\":\"https://sentry.io/organizations/acme/issues/4502/\"}]",
+          "actions": [
+            "Create workflow.py and import os, json, urllib.request and urllib.parse at the top of the snippet.",
+            "Read SENTRY_AUTH_TOKEN, SENTRY_ORG, SENTRY_PROJECT, SENTRY_QUERY and SENTRY_STATS_PERIOD from environment variables.",
+            "Build the GET request to https://sentry.io/api/0/projects/{org}/{project}/issues/ with urlencode query parameters.",
+            "Normalize each issue into a flat record with string, integer and timestamp fields.",
+            "Assign the normalized list to the module-level variable sentry_issues."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Verify Sentry access",
+              "language": "bash",
+              "code": "curl -s -H \"Authorization: Bearer $SENTRY_AUTH_TOKEN\" \"https://sentry.io/api/0/projects/$SENTRY_ORG/$SENTRY_PROJECT/issues/?query=is:unresolved&limit=25\""
+            }
+          ],
+          "config": [
+            {
+              "key": "SENTRY_AUTH_TOKEN",
+              "value": "<sentry auth token>",
+              "description": "Bearer token with project:read and event:read scopes"
+            },
+            {
+              "key": "SENTRY_ORG",
+              "value": "<organization slug>",
+              "description": "Sentry organization slug used in the issues path"
+            },
+            {
+              "key": "SENTRY_PROJECT",
+              "value": "<project slug>",
+              "description": "Sentry project slug used in the issues path"
+            },
+            {
+              "key": "SENTRY_QUERY",
+              "value": "is:unresolved",
+              "description": "Sentry issue search query"
+            },
+            {
+              "key": "SENTRY_STATS_PERIOD",
+              "value": "24h",
+              "description": "Relative time window for issue statistics"
+            }
+          ],
+          "tools": ["Sentry Error API"],
+          "checklist": [
+            "sentry_issues is a list of dictionaries with issue_id, title, level, count, user_count, last_seen and permalink.",
+            "The Sentry request uses the Authorization Bearer header and returns HTTP 200.",
+            "Numeric fields count and user_count are integers, not strings."
+          ],
+          "expectedResult": "A normalized list of Sentry issues is stored in sentry_issues and ready for enrichment.",
+          "links": [
+            {
+              "label": "Sentry Error API Documentation",
+              "url": "https://docs.sentry.io/api/"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Yelp Fusion",
+          "description": "Consume sentry_issues, derive a deterministic Yelp search term from the highest-count issue, and call Yelp Fusion for business ratings and review context. The normalized business list becomes the module-level variable yelp_businesses and is consumed by the final aggregation step.",
+          "technical_explanation": "This enrichment step consumes the normalized sentry_issues list, derives a deterministic search term from the highest-count issue, and calls Yelp Fusion to attach business ratings and review context to the operational picture. The contract is a GET request to https://api.yelp.com/v3/businesses/search with query parameters term, location, limit and sort_by, an Authorization: Bearer <YELP_API_KEY> header and an Accept: application/json header; the response is a JSON object with a businesses array, a total count and a region object, and each business contains id, name, rating, review_count, location.city, categories and url. Edge cases include HTTP 401 for an invalid key, HTTP 429 rate limiting that requires backoff, an empty businesses array for narrow searches, a missing location object, and rating or review_count values that must be converted with float(... or 0.0) and int(... or 0) before aggregation.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.parse\n\n# Keep the public Yelp host as a constant and append the documented search path.\nYELP_BASE_URL = 'https://api.yelp.com/v3'\n\ndef fetch_yelp_businesses(issues):\n    # The API key is a secret and must never be hardcoded in the script.\n    api_key = os.environ.get('YELP_API_KEY', '')\n    if not api_key:\n        raise RuntimeError('YELP_API_KEY must be set')\n    # Location is project-specific and therefore also read from the environment.\n    location = os.environ.get('YELP_LOCATION', 'San Francisco, CA')\n    # Derive a deterministic search term from the highest-count Sentry issue.\n    top_issue = max(issues, key=lambda item: item.get('count', 0)) if issues else {}\n    raw_term = (top_issue.get('culprit', '') or top_issue.get('title', '') or 'service').strip()\n    term = (raw_term.split()[0] if raw_term.split() else 'service')[:64]\n    # Scale the Yelp limit with the number of Sentry issues while respecting the API maximum.\n    limit = min(50, max(1, len(issues) * 5)) if issues else 5\n    params = urllib.parse.urlencode({'term': term, 'location': location, 'limit': limit, 'sort_by': 'rating'})\n    url = f'{YELP_BASE_URL}/businesses/search?{params}'\n    # Build the Request explicitly so the Bearer header is sent correctly.\n    request = urllib.request.Request(url, headers={'Authorization': f'Bearer {api_key}', 'Accept': 'application/json'})\n    with urllib.request.urlopen(request, timeout=30) as response:\n        if response.status != 200:\n            raise RuntimeError(f'Yelp API returned HTTP {response.status}')\n        payload = json.loads(response.read().decode('utf-8'))\n    businesses = []\n    # The businesses key may be absent or empty; both cases must produce a valid list.\n    for item in payload.get('businesses', []) or []:\n        location_data = item.get('location', {}) or {}\n        categories = item.get('categories', []) or []\n        # Convert rating and review_count to numeric types for later aggregation.\n        record = {\n            'business_id': item.get('id', ''),\n            'name': item.get('name', ''),\n            'rating': float(item.get('rating', 0.0) or 0.0),\n            'review_count': int(item.get('review_count', 0) or 0),\n            'city': location_data.get('city', ''),\n            'categories': [category.get('alias', '') for category in categories],\n            'url': item.get('url', ''),\n        }\n        businesses.append(record)\n    return businesses\n\nyelp_businesses = fetch_yelp_businesses(sentry_issues)\nbusiness_count = len(yelp_businesses)\nprint(f'Fetched {business_count} Yelp businesses')",
+          "mock_response": "{\"businesses\":[{\"id\":\"acme-coffee-1\",\"name\":\"Acme Coffee\",\"rating\":4.8,\"review_count\":312,\"location\":{\"city\":\"San Francisco\"},\"categories\":[{\"alias\":\"coffee\"},{\"alias\":\"breakfast\"}],\"url\":\"https://www.yelp.com/biz/acme-coffee-1\"},{\"id\":\"acme-bakery-2\",\"name\":\"Acme Bakery\",\"rating\":4.5,\"review_count\":198,\"location\":{\"city\":\"San Francisco\"},\"categories\":[{\"alias\":\"bakeries\"}],\"url\":\"https://www.yelp.com/biz/acme-bakery-2\"}],\"total\":2,\"region\":{\"center\":{\"latitude\":37.7749,\"longitude\":-122.4194}}}",
+          "actions": [
+            "Consume sentry_issues from step 1 and derive a Yelp search term from the highest-count issue.",
+            "Read YELP_API_KEY and YELP_LOCATION from environment variables.",
+            "Call GET https://api.yelp.com/v3/businesses/search with term, location, limit and sort_by.",
+            "Normalize each business into a flat record with rating, review_count, city and categories.",
+            "Assign the normalized list to the module-level variable yelp_businesses."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Verify Yelp access",
+              "language": "bash",
+              "code": "curl -s -H \"Authorization: Bearer $YELP_API_KEY\" \"https://api.yelp.com/v3/businesses/search?location=San%20Francisco%2C%20CA&limit=5\""
+            }
+          ],
+          "config": [
+            {
+              "key": "YELP_API_KEY",
+              "value": "<yelp fusion api key>",
+              "description": "Bearer API key for Yelp Fusion"
+            },
+            {
+              "key": "YELP_LOCATION",
+              "value": "San Francisco, CA",
+              "description": "Geographic search location for Yelp businesses"
+            }
+          ],
+          "tools": ["Yelp Fusion API"],
+          "checklist": [
+            "yelp_businesses is a list of dictionaries with business_id, name, rating, review_count, city, categories and url.",
+            "The Yelp request uses the Authorization Bearer header and returns HTTP 200.",
+            "The search term is derived from sentry_issues and is not empty."
+          ],
+          "expectedResult": "A normalized list of Yelp businesses is stored in yelp_businesses and linked to the Sentry issue context.",
+          "links": [
+            {
+              "label": "Yelp Fusion API Documentation",
+              "url": "https://docs.developer.yelp.com/"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume sentry_issues and yelp_businesses, validate required keys, aggregate Sentry issue totals and Yelp rating context, and persist a deterministic summary.json. This step performs no API call and completes the pipeline with a durable operational artifact.",
+          "technical_explanation": "This final step is a pure-Python aggregation and persistence gate: it consumes sentry_issues and yelp_businesses, validates that every record contains the required keys, and writes a deterministic summary.json that downstream dashboards or reviewers can inspect. There is no API call in this step; the contract is an in-process function boundary that accepts two lists of dictionaries and returns a summary dictionary with counts, totals, level distributions, average Yelp rating, top issue, top business and category frequencies. Edge cases include empty input lists, which must produce zero-valued aggregates instead of division errors, missing keys, which raise a clear ValueError before persistence, and numeric fields that were already normalized in steps 1 and 2 but are still coerced defensively with int(... or 0) and float(... or 0.0).",
+          "code_snippet": "import os\nimport json\nfrom collections import Counter\n\ndef validate_records(issues, businesses):\n    # Define the exact schema that downstream consumers rely on.\n    required_issue_keys = {'issue_id', 'title', 'level', 'count', 'user_count'}\n    required_business_keys = {'business_id', 'name', 'rating', 'review_count'}\n    for issue in issues:\n        missing = required_issue_keys.difference(issue.keys())\n        if missing:\n            missing_text = ', '.join(sorted(missing))\n            raise ValueError('Sentry record missing keys: ' + missing_text)\n    for business in businesses:\n        missing = required_business_keys.difference(business.keys())\n        if missing:\n            missing_text = ', '.join(sorted(missing))\n            raise ValueError('Yelp record missing keys: ' + missing_text)\n    return True\n\ndef build_summary(issues, businesses):\n    # Validate before aggregation so a malformed record cannot corrupt the summary.\n    validate_records(issues, businesses)\n    level_counts = Counter(issue.get('level', 'unknown') for issue in issues)\n    category_counts = Counter()\n    for business in businesses:\n        for category in business.get('categories', []) or []:\n            category_counts[category] += 1\n    # Sum integer fields with defaults to keep empty inputs safe.\n    total_events = sum(int(issue.get('count', 0) or 0) for issue in issues)\n    total_users = sum(int(issue.get('user_count', 0) or 0) for issue in issues)\n    ratings = [float(business.get('rating', 0.0) or 0.0) for business in businesses]\n    average_rating = round(sum(ratings) / len(ratings), 2) if ratings else 0.0\n    top_issue = max(issues, key=lambda item: item.get('count', 0)) if issues else {}\n    top_business = max(businesses, key=lambda item: item.get('rating', 0.0)) if businesses else {}\n    summary = {\n        'sentry_issue_count': len(issues),\n        'sentry_total_events': total_events,\n        'sentry_total_users': total_users,\n        'sentry_level_counts': dict(level_counts),\n        'sentry_top_issue': top_issue.get('title', ''),\n        'yelp_business_count': len(businesses),\n        'yelp_average_rating': average_rating,\n        'yelp_top_business': top_business.get('name', ''),\n        'yelp_category_counts': dict(category_counts.most_common(10)),\n    }\n    return summary\n\ndef persist_summary(summary):\n    # Allow the output path to be overridden without changing the code.\n    output_path = os.environ.get('SUMMARY_FILE', 'summary.json')\n    with open(output_path, 'w', encoding='utf-8') as handle:\n        json.dump(summary, handle, indent=2, sort_keys=True)\n    return output_path\n\nsummary = build_summary(sentry_issues, yelp_businesses)\nsummary_path = persist_summary(summary)\nprint(f'Persisted summary to {summary_path}')",
+          "mock_response": "{\"sentry_issue_count\":2,\"sentry_total_events\":171,\"sentry_total_users\":95,\"sentry_level_counts\":{\"error\":1,\"warning\":1},\"sentry_top_issue\":\"TypeError: Cannot read properties of undefined\",\"yelp_business_count\":2,\"yelp_average_rating\":4.65,\"yelp_top_business\":\"Acme Coffee\",\"yelp_category_counts\":{\"coffee\":1,\"breakfast\":1,\"bakeries\":1}}",
+          "actions": [
+            "Validate required keys in sentry_issues and yelp_businesses.",
+            "Aggregate Sentry level counts, total events, total users and top issue.",
+            "Aggregate Yelp average rating, top business and category counts.",
+            "Persist the summary to summary.json with json.dump and deterministic key ordering."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_FILE",
+              "value": "summary.json",
+              "description": "Output path for the aggregated operational summary"
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "summary.json exists and contains sentry_issue_count, sentry_total_events, yelp_business_count and yelp_average_rating.",
+            "The script exits with code 0 and prints the persisted summary path.",
+            "Empty input lists produce zero-valued aggregates instead of exceptions."
+          ],
+          "expectedResult": "A validated operational summary is written to summary.json and printed to the terminal.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A Sentry Error API account with API credentials (documentation: docs.sentry.io)",
+        "A Yelp Fusion API account with API credentials (documentation: docs.developer.yelp.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A Sentry Error API account with API credentials (documentation: docs.sentry.io)",
+        "A Yelp Fusion API account with API credentials (documentation: docs.developer.yelp.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "An HTTP authorization scheme in which the caller sends an opaque token in the Authorization header and the server validates that token before processing the request."
+        },
+        {
+          "term": "Link-Header Pagination",
+          "definition": "A pagination pattern where the server returns a Link response header containing rel=next and rel=prev URLs so the client follows those URLs instead of constructing page numbers."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits for an increasing delay, often honoring Retry-After, after the server returns HTTP 429 so the client does not amplify the overload."
+        },
+        {
+          "term": "Schema Validation Gate",
+          "definition": "A deterministic check that rejects records missing required keys or containing invalid types before aggregation, preventing silent corruption of downstream summaries."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "Sentry returns HTTP 401 Unauthorized.",
+          "solution": "Verify that SENTRY_AUTH_TOKEN is set in the environment, that the header is exactly Authorization: Bearer <token>, and that the token has project:read and event:read scopes for the target organization and project."
+        },
+        {
+          "problem": "Yelp returns HTTP 429 Too Many Requests.",
+          "solution": "Reduce the request rate, cache successful responses, and add exponential backoff that honors the Retry-After header before retrying the same query."
+        },
+        {
+          "problem": "The Yelp response contains an empty businesses array.",
+          "solution": "Widen YELP_LOCATION, remove or shorten the derived term, and inspect the total field; an empty array is valid and the pipeline must persist zero-valued Yelp aggregates instead of failing."
+        },
+        {
+          "problem": "A numeric field raises ValueError during int() or float() conversion.",
+          "solution": "Use .get with a default and a fallback expression such as int(item.get('count', 0) or 0), and log the offending record identifier before skipping or raising."
+        }
+      ],
+      "resources": [
+        {
+          "label": "Sentry Error API",
+          "url": "https://docs.sentry.io/api/"
+        },
+        {
+          "label": "Yelp Fusion API",
+          "url": "https://docs.developer.yelp.com/"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
