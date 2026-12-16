@@ -94,7 +94,11 @@
       "liveblocks-collaboration-api",
       "vercel-blob-api",
       "upstash-redis-api",
-      "mongodb-atlas-api"
+      "mongodb-atlas-api",
+      "qdrant-vector-api",
+      "weaviate-vector-api",
+      "stability-ai-image-api",
+      "deepgram-speech-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -180,26 +184,30 @@
       "microsoft-graph-sentry-error-automation-pipeline",
       "braintree-payments-ibm-watson-discovery-automation-pipeline",
       "error-tracking-alerts",
-      "product-analytics-dashboard"
+      "product-analytics-dashboard",
+      "collaboration-presence-sync",
+      "design-feedback-collection",
+      "team-wiki-search",
+      "form-submission-routing"
     ]
   },
-  "lastSentAt": "2026-12-13 21:11:47",
+  "lastSentAt": "2026-12-15 04:13:44",
   "pendingCampaign": {
-    "id": "206892328059667901",
-    "createdAt": "2026-12-15T04:11:41.203Z",
+    "id": "207030810090407725",
+    "createdAt": "2026-12-16T16:52:47.896Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "qdrant-vector-api",
-        "weaviate-vector-api",
-        "stability-ai-image-api",
-        "deepgram-speech-api"
+        "elevenlabs-voice-api",
+        "replicate-model-api",
+        "together-ai-api",
+        "groq-inference-api"
       ],
       "workflows": [
-        "collaboration-presence-sync",
-        "design-feedback-collection",
-        "team-wiki-search",
-        "form-submission-routing"
+        "sentry-error-yelp-fusion-automation-pipeline",
+        "document-approval-workflow",
+        "notion-task-sync",
+        "meeting-notes-automation"
       ]
     }
   }
