@@ -32980,5 +32980,241 @@
       ],
       "price": 9.99
     }
+  },
+  {
+    "slug": "deepai-image-generator-contentful-content-management-system-automation-pipeline",
+    "title": "DeepAI Image Generator + Contentful Content Management System Automation Pipeline",
+    "description": "Build a production-ready pipeline that connects DeepAI Image Generator with Contentful Content Management System and Generate images from textual descriptions using this API. Contentful's API allows developers to build, manage, and deliver content across various platforms.",
+    "category": "AI & Image",
+    "tags": ["ai", "image-generation", "api", "cms", "content"],
+    "price": 9.99,
+    "created_and_verified_at": "2026-12-19 11:38 UTC",
+    "details": {
+      "difficulty": "Beginner",
+      "duration": "35–45 minutes",
+      "tools": [
+        "DeepAI Image Generator API",
+        "Contentful Content Management System API"
+      ],
+      "api_slugs": ["api-ai-image-generator", "contentful-cms-api"],
+      "alternative_slugs": ["deepai-alternatives"],
+      "useCase": "Use this API to create images from text prompts for various applications. It enhances creative projects significantly. Then Contentful API is used for managing and delivering content in web and mobile applications.",
+      "steps": [
+        {
+          "title": "Ingest source records from DeepAI Image Generator",
+          "description": "Send a textual prompt to DeepAI text2img and normalize the returned job identifier and image URL into image_record. The step validates credentials and the output URL before handing the record to the Contentful stage.",
+          "technical_explanation": "This step is the ingestion boundary: it turns a textual prompt into a DeepAI text-to-image job and normalizes the result for the Contentful stage. The contract is a POST to https://api.deepai.org/api/text2img with Authorization: Bearer <DEEPAI_API_KEY>, api-key: <DEEPAI_API_KEY> and Content-Type: application/json; the payload is {\"text\": prompt} and the response is expected to contain id and output_url. Edge cases include 401 for invalid credentials, 429 rate limiting, timeouts, and a successful response with an empty output_url, so the code validates the URL and raises a clear error instead of passing an unusable record forward.",
+          "code_snippet": "import os\nimport json\nimport urllib.request\nimport urllib.error\n\nDEEPAI_TEXT2IMG_URL = 'https://api.deepai.org/api/text2img'\n\ndef generate_image(prompt):\n    api_key = os.environ.get('DEEPAI_API_KEY', '')\n    if not api_key:\n        raise RuntimeError('DEEPAI_API_KEY is not set')\n    payload = json.dumps({'text': prompt}).encode('utf-8')\n    headers = {\n        'Authorization': 'Bearer ' + api_key,\n        'api-key': api_key,\n        'Content-Type': 'application/json',\n    }\n    request = urllib.request.Request(DEEPAI_TEXT2IMG_URL, data=payload, headers=headers, method='POST')\n    try:\n        with urllib.request.urlopen(request, timeout=60) as response:\n            raw = response.read().decode('utf-8')\n            data = json.loads(raw)\n    except urllib.error.HTTPError as exc:\n        detail = exc.read().decode('utf-8', errors='replace')\n        raise RuntimeError('DeepAI request failed: ' + str(exc.code) + ' ' + detail)\n    output_url = data.get('output_url', '')\n    if not output_url:\n        raise RuntimeError('DeepAI response did not contain output_url')\n    return {\n        'prompt': prompt,\n        'job_id': data.get('id', ''),\n        'image_url': output_url,\n        'status': 'generated',\n    }\n\nimage_record = generate_image(os.environ.get('IMAGE_PROMPT', 'A minimalist product hero image with soft studio lighting'))",
+          "mock_response": "{\"id\": \"job_7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f\", \"output_url\": \"https://api.deepai.org/job-view-file/7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f/outputs/output.jpg\"}",
+          "actions": [
+            "Read DEEPAI_API_KEY and IMAGE_PROMPT from environment variables.",
+            "Send a POST request to https://api.deepai.org/api/text2img with the prompt payload.",
+            "Validate output_url and normalize id, prompt and image_url into image_record.",
+            "Pass image_record to the Contentful content-management step."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Call DeepAI directly",
+              "language": "bash",
+              "code": "curl -X POST https://api.deepai.org/api/text2img -H \"api-key: $DEEPAI_API_KEY\" -H \"Content-Type: application/json\" -d '{\"text\":\"A minimalist product hero image\"}'"
+            }
+          ],
+          "config": [
+            {
+              "key": "DEEPAI_API_KEY",
+              "value": "<your-deepai-api-key>",
+              "description": "Bearer credential used in the Authorization and api-key headers."
+            },
+            {
+              "key": "IMAGE_PROMPT",
+              "value": "A minimalist product hero image with soft studio lighting",
+              "description": "Text prompt sent to the DeepAI text2img endpoint."
+            }
+          ],
+          "tools": ["DeepAI Image Generator API"],
+          "checklist": [
+            "DEEPAI_API_KEY is read from the environment and the request uses the exact text2img endpoint.",
+            "The response is parsed with .get and output_url is non-empty before image_record is returned.",
+            "image_record is a module-level variable with prompt, job_id, image_url and status."
+          ],
+          "expectedResult": "A normalized image_record containing prompt, job_id, image_url and status is available for the Contentful step.",
+          "links": [
+            {
+              "label": "DeepAI Image Generator API Documentation",
+              "url": "https://deepai.org/machine-learning-model/text2img"
+            }
+          ]
+        },
+        {
+          "title": "Process and enrich the records with Contentful Content Management System",
+          "description": "Consume image_record and create a Contentful entry that stores the prompt, image URL and DeepAI job identifier. The step validates the Contentful environment variables and extracts the created entry identifier for the final summary.",
+          "technical_explanation": "This step is the content-management boundary: it consumes image_record from step 1 and creates a Contentful entry that stores the prompt, generated image URL and DeepAI job identifier. The contract is a POST to https://api.contentful.com/v1/spaces/{space_id}/environments/{environment_id}/entries with Authorization: Bearer <CONTENTFUL_MANAGEMENT_TOKEN>, Content-Type: application/vnd.contentful.management.v1+json and X-Contentful-Content-Type: <content_type_id>; the payload is {\"fields\": {...}} and the response is expected to contain sys.id. Edge cases include 422 for a missing content type header, 409 for duplicate entries, 429 rate limiting, and a response without sys.id, so the code validates required environment variables and extracts nested identifiers defensively.",
+          "code_snippet": "import sys\nimport os\nimport json\nimport urllib.request\nimport urllib.error\nimport urllib.parse\n\nCONTENTFUL_BASE_URL = 'https://api.contentful.com/v1'\n\ndef create_content_entry(image_record):\n    token = os.environ.get('CONTENTFUL_MANAGEMENT_TOKEN', '')\n    space_id = os.environ.get('CONTENTFUL_SPACE_ID', '')\n    environment_id = os.environ.get('CONTENTFUL_ENVIRONMENT_ID', 'master')\n    content_type_id = os.environ.get('CONTENTFUL_CONTENT_TYPE_ID', '')\n    if not token or not space_id or not content_type_id:\n        raise RuntimeError('Contentful credentials are incomplete')\n    entry_url = CONTENTFUL_BASE_URL + '/spaces/' + urllib.parse.quote(space_id, safe='') + '/environments/' + urllib.parse.quote(environment_id, safe='') + '/entries'\n    fields = {\n        'title': {'en-US': image_record.get('prompt', 'Generated image')},\n        'imageUrl': {'en-US': image_record.get('image_url', '')},\n        'deepaiJobId': {'en-US': image_record.get('job_id', '')},\n    }\n    payload = json.dumps({'fields': fields}).encode('utf-8')\n    headers = {\n        'Authorization': 'Bearer ' + token,\n        'Content-Type': 'application/vnd.contentful.management.v1+json',\n        'X-Contentful-Content-Type': content_type_id,\n    }\n    request = urllib.request.Request(entry_url, data=payload, headers=headers, method='POST')\n    try:\n        with urllib.request.urlopen(request, timeout=60) as response:\n            raw = response.read().decode('utf-8')\n            data = json.loads(raw)\n    except urllib.error.HTTPError as exc:\n        detail = exc.read().decode('utf-8', errors='replace')\n        raise RuntimeError('Contentful request failed: ' + str(exc.code) + ' ' + detail)\n    sys_data = data.get('sys', {})\n    content_type_data = sys_data.get('contentType', {})\n    content_type_sys = content_type_data.get('sys', {})\n    return {\n        'entry_id': sys_data.get('id', ''),\n        'content_type': content_type_sys.get('id', content_type_id),\n        'title': image_record.get('prompt', ''),\n        'image_url': image_record.get('image_url', ''),\n        'status': 'created',\n    }\n\ncontent_record = create_content_entry(image_record)",
+          "mock_response": "{\"sys\": {\"id\": \"entry_2f8c1a9b7d\", \"type\": \"Entry\", \"contentType\": {\"sys\": {\"id\": \"generatedImage\"}}, \"space\": {\"sys\": {\"id\": \"space_abc123\"}}, \"environment\": {\"sys\": {\"id\": \"master\"}}}, \"fields\": {\"title\": {\"en-US\": \"A minimalist product hero image with soft studio lighting\"}, \"imageUrl\": {\"en-US\": \"https://api.deepai.org/job-view-file/7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f/outputs/output.jpg\"}, \"deepaiJobId\": {\"en-US\": \"job_7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f\"}}}",
+          "actions": [
+            "Read Contentful management token, space ID, environment ID and content type ID from environment variables.",
+            "Build the entry URL under https://api.contentful.com/v1 and send a POST request with localized fields.",
+            "Validate the response sys object and normalize entry_id and content_type into content_record.",
+            "Pass content_record to the final aggregation step."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Create a Contentful entry directly",
+              "language": "bash",
+              "code": "curl -X POST \"https://api.contentful.com/v1/spaces/$CONTENTFUL_SPACE_ID/environments/$CONTENTFUL_ENVIRONMENT_ID/entries\" -H \"Authorization: Bearer $CONTENTFUL_MANAGEMENT_TOKEN\" -H \"Content-Type: application/vnd.contentful.management.v1+json\" -H \"X-Contentful-Content-Type: $CONTENTFUL_CONTENT_TYPE_ID\" -d '{\"fields\":{\"title\":{\"en-US\":\"Generated image\"}}}'"
+            }
+          ],
+          "config": [
+            {
+              "key": "CONTENTFUL_MANAGEMENT_TOKEN",
+              "value": "<your-contentful-management-token>",
+              "description": "Bearer token for the Contentful management endpoint."
+            },
+            {
+              "key": "CONTENTFUL_SPACE_ID",
+              "value": "<your-contentful-space-id>",
+              "description": "Space identifier used in the entry URL."
+            },
+            {
+              "key": "CONTENTFUL_ENVIRONMENT_ID",
+              "value": "master",
+              "description": "Environment identifier used in the entry URL."
+            },
+            {
+              "key": "CONTENTFUL_CONTENT_TYPE_ID",
+              "value": "<your-content-type-id>",
+              "description": "Content type identifier sent in X-Contentful-Content-Type."
+            }
+          ],
+          "tools": ["Contentful Content Management System API"],
+          "checklist": [
+            "CONTENTFUL_MANAGEMENT_TOKEN, CONTENTFUL_SPACE_ID and CONTENTFUL_CONTENT_TYPE_ID are read from the environment.",
+            "The request uses the /v1/spaces/{space_id}/environments/{environment_id}/entries path and the X-Contentful-Content-Type header.",
+            "content_record is a module-level variable with entry_id, content_type, title, image_url and status."
+          ],
+          "expectedResult": "A normalized content_record containing entry_id, content_type, title, image_url and status is available for the final step.",
+          "links": [
+            {
+              "label": "Contentful Content Management System API Documentation",
+              "url": "https://www.contentful.com/developers/docs/references/content-delivery-api/"
+            }
+          ]
+        },
+        {
+          "title": "Validate, aggregate and persist the final operational summary",
+          "description": "Consume image_record and content_record, validate the required fields and persist a deterministic operational summary. The step writes workflow_summary.json and returns the same summary object for inspection.",
+          "technical_explanation": "This step is the persistence boundary: it consumes image_record and content_record, validates the required keys and non-empty identifiers, and writes a deterministic operational summary. There is no remote contract here; the code uses only the Python standard library to build a nested summary object and persist it to SUMMARY_PATH with UTF-8 encoding. Edge cases include missing keys, empty image URLs, an unwritable output path, and repeated runs, so the function raises explicit ValueError messages before writing and returns the same summary object for inspection.",
+          "code_snippet": "import json\nimport os\nimport pathlib\n\ndef aggregate_and_persist(image_record, content_record):\n    required_image_keys = ['prompt', 'job_id', 'image_url', 'status']\n    required_content_keys = ['entry_id', 'content_type', 'title', 'image_url', 'status']\n    for key in required_image_keys:\n        if key not in image_record:\n            raise ValueError('image_record missing key: ' + key)\n    for key in required_content_keys:\n        if key not in content_record:\n            raise ValueError('content_record missing key: ' + key)\n    if not image_record.get('image_url', ''):\n        raise ValueError('image_record image_url is empty')\n    if not content_record.get('entry_id', ''):\n        raise ValueError('content_record entry_id is empty')\n    summary = {\n        'workflow': 'deepai-image-generator-contentful-content-management-system-automation-pipeline',\n        'image': {\n            'prompt': image_record.get('prompt', ''),\n            'job_id': image_record.get('job_id', ''),\n            'image_url': image_record.get('image_url', ''),\n            'status': image_record.get('status', ''),\n        },\n        'content': {\n            'entry_id': content_record.get('entry_id', ''),\n            'content_type': content_record.get('content_type', ''),\n            'title': content_record.get('title', ''),\n            'image_url': content_record.get('image_url', ''),\n            'status': content_record.get('status', ''),\n        },\n        'validated': True,\n    }\n    output_path = pathlib.Path(os.environ.get('SUMMARY_PATH', 'workflow_summary.json'))\n    output_path.write_text(json.dumps(summary, indent=2), encoding='utf-8')\n    return summary\n\nfinal_summary = aggregate_and_persist(image_record, content_record)",
+          "mock_response": "{\"workflow\": \"deepai-image-generator-contentful-content-management-system-automation-pipeline\", \"image\": {\"prompt\": \"A minimalist product hero image with soft studio lighting\", \"job_id\": \"job_7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f\", \"image_url\": \"https://api.deepai.org/job-view-file/7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f/outputs/output.jpg\", \"status\": \"generated\"}, \"content\": {\"entry_id\": \"entry_2f8c1a9b7d\", \"content_type\": \"generatedImage\", \"title\": \"A minimalist product hero image with soft studio lighting\", \"image_url\": \"https://api.deepai.org/job-view-file/7f3c2a9e-4b1d-4f8a-9c2e-1a2b3c4d5e6f/outputs/output.jpg\", \"status\": \"created\"}, \"validated\": true}",
+          "actions": [
+            "Validate required keys in image_record and content_record.",
+            "Reject empty image_url and entry_id values with explicit ValueError messages.",
+            "Build a nested summary object with image and content sections.",
+            "Persist the summary to SUMMARY_PATH and return final_summary."
+          ],
+          "commands": [
+            {
+              "label": "Run the pipeline",
+              "language": "bash",
+              "code": "python workflow.py"
+            },
+            {
+              "label": "Inspect the persisted summary",
+              "language": "bash",
+              "code": "cat workflow_summary.json"
+            }
+          ],
+          "config": [
+            {
+              "key": "SUMMARY_PATH",
+              "value": "workflow_summary.json",
+              "description": "Filesystem path where the final operational summary is persisted."
+            }
+          ],
+          "tools": [],
+          "checklist": [
+            "image_record and content_record are validated for required keys and non-empty identifiers.",
+            "workflow_summary.json is written with UTF-8 encoding at SUMMARY_PATH.",
+            "final_summary is a module-level variable containing the validated image and content sections."
+          ],
+          "expectedResult": "workflow_summary.json is written and final_summary contains the validated image and content records.",
+          "links": [
+            {
+              "label": "Python json Documentation",
+              "url": "https://docs.python.org/3/library/json.html"
+            }
+          ]
+        }
+      ],
+      "prerequisites": [
+        "A DeepAI Image Generator API account with API credentials (documentation: deepai.org)",
+        "A Contentful Content Management System API account with API credentials (documentation: www.contentful.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "before_you_start": [
+        "A DeepAI Image Generator API account with API credentials (documentation: deepai.org)",
+        "A Contentful Content Management System API account with API credentials (documentation: www.contentful.com)",
+        "A local project folder for workflow.py, mock_data.json and the .env file",
+        "Python 3.10 or newer (standard library only) and a terminal"
+      ],
+      "glossary": [
+        {
+          "term": "Bearer Token Authentication",
+          "definition": "A credential scheme in which the caller sends an Authorization header containing a bearer token that the remote service validates before processing the request."
+        },
+        {
+          "term": "Contentful Entry Creation Contract",
+          "definition": "The Contentful management contract that requires a space, environment, content type header and localized field payload to create a content entry."
+        },
+        {
+          "term": "Rate-Limit Backoff",
+          "definition": "A retry strategy that waits progressively longer after status code 429 or 5xx responses to avoid overwhelming a throttled service."
+        },
+        {
+          "term": "Idempotent Persistence",
+          "definition": "A write pattern that produces the same stored result when the same summary is persisted repeatedly, preventing duplicate side effects."
+        }
+      ],
+      "troubleshooting": [
+        {
+          "problem": "DeepAI returns 401 Unauthorized.",
+          "solution": "Verify that DEEPAI_API_KEY is exported in the environment and that the request sends both Authorization: Bearer <key> and api-key headers; regenerate the key if it was revoked."
+        },
+        {
+          "problem": "Contentful returns 422 Unprocessable Entity.",
+          "solution": "Set X-Contentful-Content-Type to the exact content type ID and ensure every field uses the locale key expected by the space, for example en-US."
+        },
+        {
+          "problem": "Contentful returns 409 Conflict or a duplicate entry error.",
+          "solution": "Use a unique title or add a deterministic slug field, or switch the request to update an existing entry ID instead of creating a new one."
+        },
+        {
+          "problem": "workflow_summary.json is not created.",
+          "solution": "Check SUMMARY_PATH, ensure the process has write permission in the project folder, and confirm step 3 receives non-empty image_record and content_record."
+        }
+      ],
+      "resources": [
+        {
+          "label": "DeepAI Image Generator API",
+          "url": "https://deepai.org/machine-learning-model/text2img"
+        },
+        {
+          "label": "Contentful Content Management System API",
+          "url": "https://www.contentful.com/developers/docs/references/content-delivery-api/"
+        }
+      ],
+      "price": 9.99
+    }
   }
 ]
