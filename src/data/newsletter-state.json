@@ -102,7 +102,11 @@
       "elevenlabs-voice-api",
       "replicate-model-api",
       "together-ai-api",
-      "groq-inference-api"
+      "groq-inference-api",
+      "mistral-ai-api",
+      "airtable-api",
+      "notion-api",
+      "shopify-admin-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -196,26 +200,30 @@
       "sentry-error-yelp-fusion-automation-pipeline",
       "document-approval-workflow",
       "notion-task-sync",
-      "meeting-notes-automation"
+      "meeting-notes-automation",
+      "deepai-image-generator-contentful-content-management-system-automation-pipeline",
+      "content-localization-pipeline",
+      "newsletter-automation",
+      "local-seo-landing-pages"
     ]
   },
-  "lastSentAt": "2026-12-16 16:54:46",
+  "lastSentAt": "2026-12-19 11:43:47",
   "pendingCampaign": {
-    "id": "207283021847462955",
-    "createdAt": "2026-12-19T11:41:36.071Z",
+    "id": "207485651744982546",
+    "createdAt": "2026-12-21T17:22:18.715Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "mistral-ai-api",
-        "airtable-api",
-        "notion-api",
-        "shopify-admin-api"
+        "openweather-weather-api",
+        "algolia-search-api",
+        "sendgrid-email-api",
+        "auth0-authentication-api"
       ],
       "workflows": [
-        "deepai-image-generator-contentful-content-management-system-automation-pipeline",
-        "content-localization-pipeline",
-        "newsletter-automation",
-        "local-seo-landing-pages"
+        "blog-cms-publishing",
+        "seo-content-audit",
+        "ai-content-automation",
+        "programmatic-seo-pipeline"
       ]
     }
   }
