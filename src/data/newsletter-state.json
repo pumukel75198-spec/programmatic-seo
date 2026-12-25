@@ -110,7 +110,11 @@
       "openweather-weather-api",
       "algolia-search-api",
       "sendgrid-email-api",
-      "auth0-authentication-api"
+      "auth0-authentication-api",
+      "pinecone-vector-api",
+      "cohere-embed-api",
+      "hugging-face-inference-api",
+      "twilio-messaging-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -212,26 +216,30 @@
       "blog-cms-publishing",
       "seo-content-audit",
       "ai-content-automation",
-      "programmatic-seo-pipeline"
+      "programmatic-seo-pipeline",
+      "release-notes-generator",
+      "linear-roadmap-sync",
+      "api-health-monitoring",
+      "serverless-job-scheduler"
     ]
   },
-  "lastSentAt": "2026-12-21 17:24:48",
+  "lastSentAt": "2026-12-22 13:40:48",
   "pendingCampaign": {
-    "id": "207562181270570548",
-    "createdAt": "2026-12-22T13:38:43.097Z",
+    "id": "207832379561084865",
+    "createdAt": "2026-12-25T13:13:24.266Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "pinecone-vector-api",
-        "cohere-embed-api",
-        "hugging-face-inference-api",
-        "twilio-messaging-api"
+        "mapbox-maps-api",
+        "cloudflare-workers-api",
+        "clerk-authentication-api",
+        "resend-email-api"
       ],
       "workflows": [
-        "release-notes-generator",
-        "linear-roadmap-sync",
-        "api-health-monitoring",
-        "serverless-job-scheduler"
+        "secrets-rotation-audit",
+        "feature-flag-rollout",
+        "deployment-monitoring-alerts",
+        "google-sheets-reporting-hub"
       ]
     }
   }
