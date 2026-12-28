@@ -114,7 +114,11 @@
       "pinecone-vector-api",
       "cohere-embed-api",
       "hugging-face-inference-api",
-      "twilio-messaging-api"
+      "twilio-messaging-api",
+      "mapbox-maps-api",
+      "cloudflare-workers-api",
+      "clerk-authentication-api",
+      "resend-email-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -220,26 +224,30 @@
       "release-notes-generator",
       "linear-roadmap-sync",
       "api-health-monitoring",
-      "serverless-job-scheduler"
+      "serverless-job-scheduler",
+      "secrets-rotation-audit",
+      "feature-flag-rollout",
+      "deployment-monitoring-alerts",
+      "google-sheets-reporting-hub"
     ]
   },
-  "lastSentAt": "2026-12-22 13:40:48",
+  "lastSentAt": "2026-12-25 13:15:53",
   "pendingCampaign": {
-    "id": "207832379561084865",
-    "createdAt": "2026-12-25T13:13:24.266Z",
+    "id": "208113808163473086",
+    "createdAt": "2026-12-28T15:46:35.459Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "mapbox-maps-api",
-        "cloudflare-workers-api",
-        "clerk-authentication-api",
-        "resend-email-api"
+        "google-gemini-api",
+        "anthropic-claude-api",
+        "supabase-database-api",
+        "stripe-payments-api"
       ],
       "workflows": [
-        "secrets-rotation-audit",
-        "feature-flag-rollout",
-        "deployment-monitoring-alerts",
-        "google-sheets-reporting-hub"
+        "redis-rate-limit-store",
+        "airtable-content-sync",
+        "supabase-realtime-dashboard",
+        "bank-transaction-enrichment"
       ]
     }
   }
