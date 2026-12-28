@@ -118,7 +118,11 @@
       "mapbox-maps-api",
       "cloudflare-workers-api",
       "clerk-authentication-api",
-      "resend-email-api"
+      "resend-email-api",
+      "google-gemini-api",
+      "anthropic-claude-api",
+      "supabase-database-api",
+      "stripe-payments-api"
     ],
     "workflows": [
       "seo-keyword-tracking-dashboard",
@@ -228,26 +232,27 @@
       "secrets-rotation-audit",
       "feature-flag-rollout",
       "deployment-monitoring-alerts",
-      "google-sheets-reporting-hub"
+      "google-sheets-reporting-hub",
+      "redis-rate-limit-store",
+      "airtable-content-sync",
+      "supabase-realtime-dashboard",
+      "bank-transaction-enrichment"
     ]
   },
-  "lastSentAt": "2026-12-25 13:15:53",
+  "lastSentAt": "2026-12-28 15:48:47",
   "pendingCampaign": {
-    "id": "208113808163473086",
-    "createdAt": "2026-12-28T15:46:35.459Z",
+    "id": "208123306791929060",
+    "createdAt": "2026-12-28T18:17:34.030Z",
     "slugs": {
       "insights": [],
       "apis": [
-        "google-gemini-api",
-        "anthropic-claude-api",
-        "supabase-database-api",
-        "stripe-payments-api"
+        "openai-whisper-api"
       ],
       "workflows": [
-        "redis-rate-limit-store",
-        "airtable-content-sync",
-        "supabase-realtime-dashboard",
-        "bank-transaction-enrichment"
+        "crypto-portfolio-tracker",
+        "stock-market-alerts",
+        "paypal-payout-monitoring",
+        "invoice-reconciliation"
       ]
     }
   }
