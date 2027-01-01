@@ -241,21 +241,25 @@
       "crypto-portfolio-tracker",
       "stock-market-alerts",
       "paypal-payout-monitoring",
-      "invoice-reconciliation"
+      "invoice-reconciliation",
+      "subscription-billing-automation",
+      "csat-feedback-analysis",
+      "ai-help-center-search",
+      "support-ticket-triage"
     ]
   },
-  "lastSentAt": "2026-12-28 18:19:48",
+  "lastSentAt": "2026-12-31 14:11:07",
   "pendingCampaign": {
-    "id": "208378897652254030",
-    "createdAt": "2026-12-31T14:00:04.361Z",
+    "id": "208471962756843416",
+    "createdAt": "2027-01-01T14:39:18.053Z",
     "slugs": {
       "insights": [],
       "apis": [],
       "workflows": [
-        "subscription-billing-automation",
-        "csat-feedback-analysis",
-        "ai-help-center-search",
-        "support-ticket-triage"
+        "personalized-outreach-engine",
+        "salesforce-pipeline-sync",
+        "crm-lead-scoring",
+        "conversational-messaging-hub"
       ]
     }
   }
